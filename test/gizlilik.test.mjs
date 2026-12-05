@@ -27,7 +27,8 @@ const GENEL = [
   ['Linux ev klasörü', /\/home\/(?!kullanici\b)[a-z]/i],
   ['IP adresi', /\b(?:\d{1,3}\.){3}\d{1,3}\b/, m => ['127.0.0.1', '0.0.0.0'].includes(m)],
   ['başka proje adı', /snack|ahşap ?rehber|ahsap ?rehber|balonbot|hafız/i],
-  ['kişi adı', /ensar|eyüp|eyup|pyrz|poyraz/i],
+  // Kelime başında arar: "keyup" gibi kod kelimelerinin içinde geçince yanlış alarm vermesin.
+  ['kişi adı', /(?<![a-z])(ensar|eyüp|eyup|pyrz|poyraz)/i],
   ['sunucu bilgisi', /bluehost|tailnet|\.ts\.net/i],
 ];
 const KOD_ICIN = [['marka adı (kodda olmaz)', /ko[çc] ?deco|kocdeco/i]];

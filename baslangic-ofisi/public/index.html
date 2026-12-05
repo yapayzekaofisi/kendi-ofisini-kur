@@ -24,7 +24,7 @@
     }
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; }
+  html, body { margin: 0; overflow-x: clip; } /* kapalı CEO paneli sağda taşma yapmasın */
   body { background: var(--zemin); color: var(--metin); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
   button, select, textarea { font: inherit; color: inherit; }
 
@@ -78,20 +78,110 @@
   .nokta.calisiyor { background: var(--mavi); } .nokta.bitti { background: var(--yesil); } .nokta.hata { background: var(--kirmizi); }
   .gorev-hata { margin: 6px 0 0; font-size: 13px; color: var(--kirmizi); overflow-wrap: anywhere; }
   .plan { margin: 6px 0 0; font-size: 13px; color: var(--soluk); }
+  .dinle { margin-left: 4px; padding: 1px 8px; border-radius: 7px; border: 1px solid var(--cizgi); background: transparent; font-size: 12px; cursor: pointer; }
+  .dinle:hover { border-color: var(--vurgu); }
+  .dinle.caliyor { background: var(--vurgu-zemin); border-color: var(--vurgu); }
   .durdur { margin-top: 8px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--cizgi); background: transparent; font-size: 12.5px; cursor: pointer; }
   .durdur:hover { border-color: var(--kirmizi); color: var(--kirmizi); }
   .gunluk { max-height: 220px; overflow: auto; font-size: 12.5px; display: grid; gap: 5px; }
   .gunluk time { color: var(--soluk); font-variant-numeric: tabular-nums; margin-right: 6px; }
   .gunluk b { font-weight: 600; }
 
+  /* Kat seçici: 3D ofisin sol kenarında, bina gibi üst kat üstte. */
+  .katlar { position: absolute; top: 12px; left: 12px; z-index: 5; display: flex; flex-direction: column; gap: 4px; max-height: calc(100% - 24px); overflow: auto; padding: 6px; border-radius: 12px; background: var(--etiket-zemin); border: 1px solid var(--cizgi); box-shadow: var(--golge); backdrop-filter: blur(6px); }
+  .kat { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 210px; padding: 6px 10px 6px 6px; border: 1px solid transparent; border-radius: 9px; background: transparent; cursor: pointer; text-align: left; font-size: 13px; }
+  .kat b { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: var(--zemin); border: 1px solid var(--cizgi); font-size: 12px; }
+  .kat span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kat:hover { border-color: var(--cizgi); }
+  .kat.secili { background: var(--vurgu-zemin); border-color: color-mix(in srgb, var(--vurgu) 45%, transparent); font-weight: 600; }
+  .kat.secili b { background: var(--vurgu); color: #1b1608; border-color: var(--vurgu); }
+  .kat.calisiyor b { box-shadow: 0 0 0 2px var(--mavi); }
+  /* Dar hâl: sadece numaralar ve seçili katın adı; fareyle üstüne gelince tüm adlar açılır. Ofisi kapatmasın. */
+  @media (min-width: 901px) {
+    .katlar:not(:hover):not(:focus-within) .kat:not(.secili) span { display: none; }
+    .katlar:not(:hover):not(:focus-within) .kat:not(.secili) { padding-right: 6px; }
+  }
+  .kat-ekle, .kat-kaldir { color: var(--soluk); font-size: 12.5px; }
+  .kat-ekle b { background: transparent; border-style: dashed; }
+  .kat-kaldir:hover { color: var(--kirmizi); border-color: color-mix(in srgb, var(--kirmizi) 40%, transparent); }
+  @media (max-width: 900px) { .katlar { flex-direction: row-reverse; justify-content: flex-end; top: auto; bottom: 10px; left: 10px; right: 10px; max-height: none; overflow-x: auto; } .kat span { max-width: 110px; } }
+
+  .kutuphane { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 18px; border: 1px solid var(--cizgi); border-radius: 16px; background: var(--kart); color: var(--metin); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  .kutuphane::backdrop { background: rgba(10,12,16,.4); }
+  .kutuphane-ust { display: flex; align-items: center; gap: 10px; }
+  .kutuphane-ust h2 { flex: 1; margin: 0; font-size: 17px; }
+  .kutuphane .soluk { margin: 8px 0 12px; }
+  .anahtar-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .anahtar { padding: 10px 12px; border: 1px solid var(--cizgi); border-radius: 12px; background: var(--zemin); }
+  .anahtar-ust { display: flex; align-items: baseline; gap: 8px; }
+  .anahtar-ust b { flex: 1; font-size: 14px; }
+  .anahtar-durum { font-size: 12px; color: var(--soluk); }
+  .anahtar-durum.var { color: var(--yesil); font-weight: 600; }
+  .anahtar p { margin: 3px 0 8px; font-size: 12.5px; color: var(--soluk); }
+  .anahtar-satir, .anahtar-yeni { display: flex; gap: 6px; flex-wrap: wrap; }
+  .anahtar-satir input, .anahtar-yeni input { flex: 1; min-width: 150px; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--cizgi); background: var(--kart); font: inherit; color: inherit; }
+  .anahtar-satir button, .anahtar-yeni button { width: auto; padding: 7px 14px; }
+  .anahtar-yeni { margin-top: 14px; }
+  .anahtar-yeni h3 { width: 100%; margin: 0 0 2px; font-size: 13.5px; }
+  .ust-sag { display: flex; align-items: center; gap: 14px; }
+  .ceo-ac { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 0; border-radius: 999px; background: var(--vurgu); color: #1b1608; font-weight: 650; cursor: pointer; white-space: nowrap; }
+  .ceo-ac:hover { filter: brightness(1.06); }
+  .ceo-ac .yeni-nokta { width: 8px; height: 8px; border-radius: 50%; background: var(--kirmizi); }
+
+  .cekmece-perde { position: fixed; inset: 0; background: rgba(10,12,16,.35); opacity: 0; pointer-events: none; transition: opacity .2s ease; z-index: 40; }
+  .cekmece { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100vw); display: flex; flex-direction: column; background: var(--kart); border-left: 1px solid var(--cizgi); box-shadow: -12px 0 32px rgba(0,0,0,.18); transform: translateX(102%); transition: transform .22s ease; z-index: 41; }
+  body.ceo-acik .cekmece { transform: none; }
+  body.ceo-acik .cekmece-perde { opacity: 1; pointer-events: auto; }
+  .cekmece-ust { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--cizgi); }
+  .cekmece-ust h2 { margin: 0; font-size: 16px; flex: 1; }
+  .cekmece-ust .alt { display: block; font-size: 12.5px; font-weight: 400; color: var(--soluk); }
+  .kucuk-dugme { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--cizgi); background: transparent; font-size: 12.5px; cursor: pointer; }
+  .kucuk-dugme:hover { border-color: var(--vurgu); }
+  .kapat { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--cizgi); background: transparent; font-size: 18px; line-height: 1; cursor: pointer; }
+  .bellek { margin: 0; border-bottom: 1px solid var(--cizgi); font-size: 13px; }
+  .bellek summary { padding: 8px 16px; cursor: pointer; color: var(--soluk); }
+  .bellek pre { margin: 0; padding: 0 16px 12px; max-height: 32vh; overflow: auto; white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, Consolas, monospace; }
+  .sohbet { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .balon { max-width: 88%; padding: 10px 13px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; }
+  .balon.ceo { align-self: flex-start; background: var(--zemin); border: 1px solid var(--cizgi); border-bottom-left-radius: 4px; }
+  .balon.patron { align-self: flex-end; background: var(--vurgu-zemin); border-bottom-right-radius: 4px; }
+  .balon.sistem { align-self: stretch; max-width: none; background: color-mix(in srgb, var(--kirmizi) 10%, var(--kart)); color: var(--kirmizi); font-size: 13px; }
+  .balon .kim { display: block; font-size: 11.5px; font-weight: 650; color: var(--soluk); margin-bottom: 3px; }
+  .ogrendi { margin-top: 8px; font-size: 12px; color: var(--soluk); white-space: normal; }
+  .ogrendi b { color: var(--yesil); font-weight: 600; }
+  .oneri { margin-top: 10px; padding: 10px 12px; border-radius: 11px; background: var(--kart); border: 1px dashed var(--vurgu); white-space: normal; font-size: 13.5px; }
+  .oneri h3 { margin: 0 0 6px; font-size: 13px; color: var(--vurgu); }
+  .oneri ul { margin: 4px 0 8px; padding-left: 18px; }
+  .oneri li { margin: 2px 0; }
+  .oneri .eylem { display: flex; gap: 8px; margin-top: 8px; }
+  .oneri .eylem button { flex: 1; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--cizgi); background: transparent; font-weight: 600; cursor: pointer; }
+  .oneri .eylem .onay { background: var(--yesil); border-color: var(--yesil); color: #fff; }
+  .oneri .karar { margin: 6px 0 0; font-weight: 600; font-size: 12.5px; }
+  .oneri .karar.onaylandi { color: var(--yesil); } .oneri .karar.reddedildi { color: var(--soluk); }
+  .yaziyor { align-self: flex-start; color: var(--soluk); font-size: 13px; }
+  .yaziyor::after { content: "…"; animation: nokta 1.2s steps(4) infinite; display: inline-block; width: 1.2em; overflow: hidden; vertical-align: bottom; }
+  @keyframes nokta { from { width: 0; } to { width: 1.2em; } }
+  .sohbet-form { display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--cizgi); }
+  .sohbet-form textarea { min-height: 46px; max-height: 30vh; flex: 1; }
+  .sohbet-form button { align-self: flex-end; width: auto; }
+  .mikrofon { align-self: flex-end; flex: none; width: 44px; height: 42px; border-radius: 10px; border: 1px solid var(--cizgi); background: var(--zemin); font-size: 18px; cursor: pointer; }
+  .mikrofon:hover { border-color: var(--vurgu); }
+  .mikrofon.dinliyor { background: var(--kirmizi); border-color: var(--kirmizi); animation: dinle 1.2s ease-in-out infinite; }
+  @keyframes dinle { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--kirmizi) 25%, transparent); } }
+  .metin-kap { position: relative; }
+  .metin-kap .mikrofon { position: absolute; right: 8px; bottom: 10px; width: 38px; height: 36px; font-size: 16px; }
+  .ses-ipucu { margin: 0 16px 6px; font-size: 12px; color: var(--soluk); }
+  .ses-ipucu kbd { font: 11px ui-monospace, Consolas, monospace; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--cizgi); background: var(--zemin); }
+  .sohbet-hata { margin: 0 16px 8px; font-size: 13px; color: var(--kirmizi); min-height: 0; }
+
   @media (max-width: 900px) {
     .duzen { grid-template-columns: 1fr; padding: 12px 16px 24px; }
-    .sahne-kap { position: static; }
+    .sahne-kap { position: relative; top: 0; }
     .ofis3d { height: 56vh; min-height: 320px; }
     .ust { padding: 12px 16px; }
     .uyari { margin: 12px 16px 0; }
   }
-  @media (prefers-reduced-motion: reduce) { .ana { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .ana, .cekmece, .cekmece-perde { transition: none; } .yaziyor::after { animation: none; } }
 </style>
 </head>
 <body>
@@ -100,21 +190,71 @@
     <h1 id="ofisAdi">Yapay Zeka Ofisi</h1>
     <p>Görevi ver, genel müdür dağıtsın, çalışanların raporlasın.</p>
   </div>
-  <span id="baglanti" class="rozet">Bağlanıyor…</span>
+  <div class="ust-sag">
+    <button id="kutuphaneAc" class="kucuk-dugme" type="button" title="API anahtarları (3D ofiste kütüphanenin raflarına tıklayarak da açılır)">📚 Kütüphane</button>
+    <button id="ceoAc" class="ceo-ac" type="button" hidden>💬 CEO ile konuş</button>
+    <span id="baglanti" class="rozet">Bağlanıyor…</span>
+  </div>
 </header>
+<dialog id="kutuphane" class="kutuphane" aria-labelledby="kutuphaneBaslik">
+  <div class="kutuphane-ust">
+    <h2 id="kutuphaneBaslik">📚 Kütüphane: API anahtarları</h2>
+    <button type="button" class="kapat" id="kutuphaneKapat" aria-label="Kapat">×</button>
+  </div>
+  <p class="soluk">Anahtarlar sadece bu bilgisayarda saklanır; GitHub'a, tarayıcıya ve çalışanlara gitmez. Kaydettikten sonra burada bir daha gösterilmez, sadece son 4 karakteri görünür.</p>
+  <ul id="anahtarListe" class="anahtar-liste"></ul>
+  <form id="yeniAnahtar" class="anahtar-yeni">
+    <h3>Yeni anahtar ekle</h3>
+    <input id="yeniAnahtarAd" type="text" maxlength="60" placeholder="Adı (ör. Meta Business)" autocomplete="off" required>
+    <input id="yeniAnahtarDeger" type="password" maxlength="4096" placeholder="Anahtar" autocomplete="off" required>
+    <button type="submit" class="ana">Ekle</button>
+  </form>
+  <p id="kutuphaneMesaj" class="form-mesaj" role="status"></p>
+</dialog>
+<div class="cekmece-perde" id="ceoPerde"></div>
+<aside class="cekmece" id="ceoCekmece" aria-labelledby="ceoBaslik" aria-hidden="true">
+  <div class="cekmece-ust">
+    <h2 id="ceoBaslik">CEO <span class="alt">İşlerini anlat, ofisi birlikte kuralım.</span></h2>
+    <button id="sesTuru" class="kucuk-dugme" type="button" aria-pressed="false" title="CEO'nun sesi: erkek (Piper) ya da kadın (Google Türkçe)" hidden>👨 Erkek ses</button>
+    <button id="sesliCevap" class="kucuk-dugme" type="button" aria-pressed="false" title="CEO cevaplarını sesli okusun" hidden>🔇 Sessiz</button>
+    <button id="ceoSifirla" class="kucuk-dugme" type="button" title="Sohbeti temizle; şirket belleği kalır">Yeni sohbet</button>
+    <button id="ceoKapat" class="kapat" type="button" aria-label="Kapat">×</button>
+  </div>
+  <details class="bellek">
+    <summary>Şirket belleği: CEO'nun öğrendikleri</summary>
+    <pre id="ceoBellek">Henüz boş.</pre>
+  </details>
+  <div id="sohbet" class="sohbet" aria-live="polite"></div>
+  <p id="sohbetHata" class="sohbet-hata" role="status"></p>
+  <p id="sesIpucu" class="ses-ipucu" hidden>Konuşmak için <kbd>Sağ Ctrl</kbd> ya da <kbd>F2</kbd>'yi (veya 🎤'yi) basılı tut, bırakınca gider.</p>
+  <form id="sohbetFormu" class="sohbet-form">
+    <label for="sohbetMetin" class="gizli">CEO'ya mesaj</label>
+    <textarea id="sohbetMetin" rows="2" maxlength="8000" placeholder="CEO'ya yaz ya da 🎤 ile konuş… (Enter gönderir)"></textarea>
+    <button id="sohbetMikrofon" class="mikrofon" type="button" aria-pressed="false" title="Sesle konuş" aria-label="Sesle konuş" hidden>🎤</button>
+    <button id="sohbetGonder" class="ana" type="submit">Gönder</button>
+  </form>
+</aside>
 <div id="uyari" class="uyari" hidden>
   <b>Claude Code bulunamadı.</b> Ofis açık ama görevler çalışmaz. Claude Code'u kur, terminalde <code>claude</code> yazıp hesabınla giriş yap, sonra ofisi yeniden başlat.
 </div>
 <main class="duzen">
   <section class="sahne-kap" aria-label="3D ofis">
     <div id="ofis3d" class="ofis3d"></div>
+    <nav id="katlar" class="katlar" aria-label="Katlar" hidden></nav>
     <p id="sahneHata" class="sahne-hata" hidden>3D görünüm bu tarayıcıda açılamadı. Görev vermeye ve raporları okumaya devam edebilirsin.</p>
   </section>
   <aside class="yan">
     <form id="gorevFormu" class="kart">
       <h2>Yeni görev</h2>
       <label for="metin" class="gizli">Görev</label>
-      <textarea id="metin" rows="4" maxlength="20000" placeholder="Örnek: Yeni ürünümüz için üç kısa tanıtım metni yaz." required></textarea>
+      <div class="metin-kap">
+        <textarea id="metin" rows="4" maxlength="20000" placeholder="Örnek: Yeni ürünümüz için üç kısa tanıtım metni yaz." required></textarea>
+        <button id="gorevMikrofon" class="mikrofon" type="button" aria-pressed="false" title="Basılı tut ve görevi söyle" aria-label="Görevi sesle yazdır" hidden>🎤</button>
+      </div>
+      <div class="satir" id="isKatSatir" hidden>
+        <label for="isKat">Hangi iş için</label>
+        <select id="isKat"></select>
+      </div>
       <div class="satir">
         <label for="hedef">Kim yapsın</label>
         <select id="hedef"><option value="otomatik">Genel müdür planlasın</option></select>

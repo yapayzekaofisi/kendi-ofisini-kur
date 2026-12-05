@@ -29,7 +29,40 @@ test('varsayılanlar doldurulur', () => {
   assert.equal(ayar.host, '127.0.0.1');
   assert.equal(ayar.model, 'sonnet');
   assert.equal(ayar.mesai, null);
-  assert.deepEqual(ayar.calisanlar[0], { id: 'arastirmaci', ad: 'Araştırmacı', rol: 'Araştırmacı', is: 'araştırır', web: false, motor: 'claude', ekip: '' });
+  assert.deepEqual(ayar.calisanlar[0], { id: 'arastirmaci', ad: 'Araştırmacı', rol: 'Araştırmacı', is: 'araştırır', web: false, motor: 'claude', ekip: '', kat: '', cinsiyet: '' });
+  assert.equal(ayar.zeminKat, 'Genel');
+  assert.deepEqual(ayar.katlar, []);
+});
+
+test('katlar: her işin katı ve müdürü olur, çalışan katına bağlanır, kat başına sınır uygulanır', () => {
+  const { ayar, hatalar } = ayarDenetle(ornek({
+    zeminKat: 'Genel İşler', katlar: ['Firma A', { ad: 'Firma B', mudur: 'Ayşe' }],
+    calisanlar: [c('Stratejist'), c('Sosyalci', { kat: 'firma a' }), c('Satışçı', { kat: 'Genel İşler' }), c('Webci', { kat: 'Firma B' })],
+  }));
+  assert.deepEqual(hatalar, []);
+  assert.deepEqual(ayar.katlar.map(k => [k.numara, k.ad, k.mudur.id, k.mudur.ad]), [[1, 'Firma A', 'mudur-firma-a', 'Firma A Müdürü'], [2, 'Firma B', 'mudur-firma-b', 'Ayşe']]);
+  assert.deepEqual(ayar.calisanlar.map(x => x.kat), ['', 'Firma A', '', 'Firma B'], 'yazılış ayardaki gibi; zemin kat adı = ortak');
+  assert.ok(ayarDenetle(ornek({ katlar: ['A'], calisanlar: [c('X', { kat: 'Yok' })] })).hatalar.some(h => /"Yok" diye bir kat yok/.test(h)));
+  assert.ok(ayarDenetle(ornek({ katlar: ['A', 'a'], calisanlar: [c('X')] })).hatalar.some(h => /iki kez/.test(h)));
+  const kalabalik = Array.from({ length: 16 }, (_, i) => c(`K${i}`, { kat: 'A' }));
+  assert.ok(ayarDenetle(ornek({ katlar: ['A'], calisanlar: kalabalik })).hatalar.some(h => /"A" katında en çok 15/.test(h)));
+  const dagitik = [...Array.from({ length: 15 }, (_, i) => c(`Z${i}`)), ...Array.from({ length: 15 }, (_, i) => c(`A${i}`, { kat: 'A' }))];
+  assert.deepEqual(ayarDenetle(ornek({ katlar: ['A'], calisanlar: dagitik })).hatalar, [], '30 çalışan, iki kata bölünmüş');
+});
+
+test('kattakiler: iş katının çalışanları + ortaklar; genel işte herkes', async () => {
+  const { kattakiler } = await import('../lib/ayar.mjs');
+  const { ayar } = ayarDenetle(ornek({ katlar: ['A', 'B'], calisanlar: [c('Ortak'), c('Ali', { kat: 'A' }), c('Bora', { kat: 'B' })] }));
+  assert.deepEqual(kattakiler(ayar, 'A').map(x => x.id), ['ortak', 'ali']);
+  assert.deepEqual(kattakiler(ayar, '').map(x => x.id), ['ortak', 'ali', 'bora']);
+});
+
+test('ayarDosyasi önce yerel (depoya girmeyen) dosyayı seçer', async () => {
+  const { ayarDosyasi, YEREL_AYAR } = await import('../lib/ayar.mjs');
+  const k = fs.mkdtempSync(path.join(os.tmpdir(), 'ayar-yerel-'));
+  assert.equal(ayarDosyasi(k), path.join(k, 'ofis.ayar.json'));
+  fs.writeFileSync(path.join(k, YEREL_AYAR), '{}');
+  assert.equal(ayarDosyasi(k), path.join(k, YEREL_AYAR));
 });
 
 test('eksik ve hatalı alanlar tek tek yazılır', () => {
@@ -53,9 +86,11 @@ test("genel-mudur id'si ayrılmıştır", () => {
   assert.equal(GENEL_MUDUR.id, 'genel-mudur');
 });
 
-test('codex motoru codexYolu ister', () => {
-  assert.ok(ayarDenetle(ornek({ calisanlar: [c('Kodcu', { motor: 'codex' })] })).hatalar.some(h => /codexYolu/.test(h)));
-  assert.deepEqual(ayarDenetle(ornek({ codexYolu: '/bin/codex', calisanlar: [c('Kodcu', { motor: 'codex' })] })).hatalar, []);
+test('codex motoru: codexYolu yazılmazsa PATH\'teki "codex" kullanılır', () => {
+  const v = ayarDenetle(ornek({ calisanlar: [c('Kodcu', { motor: 'codex' })] }));
+  assert.deepEqual(v.hatalar, []);
+  assert.equal(v.ayar.codexYolu, 'codex');
+  assert.equal(ayarDenetle(ornek({ codexYolu: '/bin/codex', calisanlar: [c('Kodcu', { motor: 'codex' })] })).ayar.codexYolu, '/bin/codex');
   assert.ok(ayarDenetle(ornek({ calisanlar: [c('X', { motor: 'gpt' })] })).hatalar.some(h => /motor/.test(h)));
 });
 
@@ -92,4 +127,24 @@ test('kur klasörleri ve CLAUDE.md üretir, var olanı ezmez', () => {
 test('izinliAdresler küçük harfe çevrilir, boş ya da metin olmayanlar atılır', () => {
   assert.deepEqual(ayarDenetle(ornek()).ayar.izinliAdresler, []);
   assert.deepEqual(ayarDenetle(ornek({ izinliAdresler: [' Ofis.Local ', 5, ''] })).ayar.izinliAdresler, ['ofis.local']);
+});
+
+test('kat ekle / kaldır: kaldırılan katın çalışanları silinmez, zemin kata iner', async () => {
+  const { katEkle, katKaldir, ayarGuncelle, ayarDosyasi } = await import('../lib/ayar.mjs');
+  const ham = ornek({ katlar: ['A'], calisanlar: [c('Ali', { kat: 'A' }), c('Ortak')] });
+  const eklendi = katEkle(ham, 'B');
+  assert.deepEqual(eklendi.katlar, ['A', 'B']);
+  assert.throws(() => katEkle(eklendi, 'a'), /zaten var/);
+  assert.throws(() => katEkle(eklendi, 'Genel'), /zaten var/, 'zemin katla aynı ad olmaz');
+  const kalkti = katKaldir(eklendi, 'A');
+  assert.deepEqual(kalkti.katlar, ['B']);
+  assert.deepEqual(kalkti.calisanlar.map(x => [x.ad, x.kat ?? '']), [['Ali', ''], ['Ortak', '']]);
+  assert.throws(() => katKaldir(kalkti, 'Yok'), /diye bir kat yok/);
+  const k = fs.mkdtempSync(path.join(os.tmpdir(), 'kat-'));
+  fs.writeFileSync(path.join(k, 'ofis.ayar.json'), JSON.stringify(ham));
+  ayarGuncelle(k, h => katEkle(h, 'Yeni İş'));
+  assert.ok(ayarDosyasi(k).endsWith('ofis.ayar.yerel.json'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(ayarDosyasi(k), 'utf8')).katlar, ['A', 'Yeni İş']);
+  assert.throws(() => ayarGuncelle(k, h => ({ ...h, calisanlar: [] })), /en az 1/, 'hatalı ayar yazılmaz');
+  assert.deepEqual(JSON.parse(fs.readFileSync(ayarDosyasi(k), 'utf8')).katlar, ['A', 'Yeni İş']);
 });

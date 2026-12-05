@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ayarOku } from './lib/ayar.mjs';
+import { ayarOku, ayarDosyasi } from './lib/ayar.mjs';
 
 export function isTanimi(c, ayar) {
   return `# ${c.ad}: iş tanımı
@@ -31,7 +31,7 @@ ${c.is}
 }
 
 export function kur(kok) {
-  const ayar = ayarOku(path.join(kok, 'ofis.ayar.json'));
+  const ayar = ayarOku(ayarDosyasi(kok));
   fs.mkdirSync(path.join(kok, 'veri'), { recursive: true });
   const olusan = [], korunan = [];
   for (const c of ayar.calisanlar) {
