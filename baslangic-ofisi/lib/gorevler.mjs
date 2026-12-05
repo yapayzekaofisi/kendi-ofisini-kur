@@ -3,9 +3,10 @@
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
-import { GENEL_MUDUR, idUret } from './ayar.mjs';
-import { surecBaslat, planArgs, ajanArgs, codexArgs, akisOku, girisIpucu } from './motor.mjs';
+import { GENEL_MUDUR, idUret, kattakiler } from './ayar.mjs';
+import { surecBaslat, planArgs, ajanArgs, codexArgs, akisOku, girisIpucu, komutVar, agyBul, agyArgs, agySonucu, agyResimleriniKopyala } from './motor.mjs';
 import { kurallar } from './kurallar.mjs';
+import { motorIsBolumu } from './ceo.mjs';
 import { isTanimi } from '../kur.mjs';
 
 const EN_COK_GOREV = 200;
@@ -37,13 +38,24 @@ function aracYazisi({ ad, girdi }) {
   return kisa((ARAC_YAZISI[ad] ?? `${ad} kullanıyor`) + dosya);
 }
 
-function planSistemi(ayar) {
-  const liste = ayar.calisanlar.map(c => `- ${c.id}: ${c.ad} (${c.rol}). ${c.is}`).join('\n');
-  return `Sen ${ayar.ofisAdi} ofisinin genel müdürüsün. Patronun ${ayar.patron}. Patronun görevini uygun çalışanlara adım adım dağıtırsın; işi kendin yapmazsın.
+const SIRKET_BILGISI = 4000;
+
+const MOTOR_ETIKET = { codex: ' [Codex]', antigravity: ' [Antigravity]' };
+
+export function planSistemi(ayar, bellek = '', motorlar = {}, katAdi = '') {
+  const kat = katAdi ? (ayar.katlar ?? []).find(k => k.ad === katAdi) : null;
+  const uygun = kattakiler(ayar, kat?.ad ?? '');
+  const katYazi = c => (ayar.katlar?.length ? ` [${c.kat ? `kat: ${c.kat}` : `ortak (${ayar.zeminKat})`}]` : '');
+  const liste = uygun.map(c => `- ${c.id}: ${c.ad} (${c.rol})${c.ekip ? ` [ekip: ${c.ekip}]` : ''}${katYazi(c)}${MOTOR_ETIKET[c.motor] ?? ''}. ${c.is}`).join('\n');
+  const coklu = uygun.some(c => MOTOR_ETIKET[c.motor]);
+  const kim = kat
+    ? `Sen ${ayar.ofisAdi} ofisinde "${kat.ad}" biriminin müdürüsün (${kat.mudur.ad}). Patronun ${ayar.patron}. Bu görev ${kat.ad} işi için. Görevi önce kendi katının çalışanlarına, gerekirse zemin kattaki ortak çalışanlara adım adım dağıtırsın; işi kendin yapmazsın.`
+    : `Sen ${ayar.ofisAdi} ofisinin genel müdürüsün. Patronun ${ayar.patron}. Patronun görevini uygun çalışanlara adım adım dağıtırsın; işi kendin yapmazsın.`;
+  return `${kim}
 
 Çalışanlar (id: ad, rol, iş):
-${liste}
-
+${liste || '(bu iş için çalışan yok)'}
+${coklu ? `\n${motorIsBolumu(motorlar)}\nAdımları bu iş bölümüne uygun çalışana ver; aynı işi yapabilecek birden çok çalışan varsa motoru işe uyanı seç.\n` : ''}${bellek ? `\nŞirket bilgisi (CEO'nun patrondan öğrendikleri):\n${bellek}\n` : ''}
 Kurallar:
 - En çok ${EN_COK_ADIM} adım. Her adım tek bir çalışana gider; bir adımın raporu bir sonraki adıma aktarılır.
 - Sadece listedeki id'leri kullan. Uygun çalışan yoksa "adimlar" boş liste olsun ve "ozet"e nedenini yaz.
@@ -52,12 +64,12 @@ Kurallar:
 {"ozet":"tek cümlelik plan","adimlar":[{"birim":"<id>","gorev":"çalışana verilecek görev"}]}`;
 }
 
-function planCoz(metin, ayar) {
+function planCoz(metin, ayar, katAdi = '') {
   const bas = metin.indexOf('{'), son = metin.lastIndexOf('}');
   let o = null;
   if (bas >= 0 && son > bas) { try { o = JSON.parse(metin.slice(bas, son + 1)); } catch {} }
   if (!o || typeof o !== 'object' || !Array.isArray(o.adimlar)) throw new Error('Genel müdürden gelen plan okunamadı: ' + kisa(metin.trim() || '(boş cevap)', 200));
-  const idler = new Set(ayar.calisanlar.map(c => c.id));
+  const idler = new Set(kattakiler(ayar, katAdi).map(c => c.id));
   const adimlar = o.adimlar
     .map(a => ({ birim: idUret(String(a?.birim ?? '')), gorev: typeof a?.gorev === 'string' ? a.gorev.trim() : '' }))
     .filter(a => idler.has(a.birim) && a.gorev)
@@ -83,18 +95,20 @@ function hataMetni(r, sonucMetni = '') {
 }
 
 export class GorevKutusu extends EventEmitter {
-  constructor({ kok, ayar, claudeYolu = null, codexYolu = null, veriDosyasi }) {
+  constructor({ kok, ayar, claudeYolu = null, codexYolu = null, agyYolu = undefined, agyEv = undefined, veriDosyasi }) {
     super();
     this.kok = kok;
     this.ayar = ayar;
     this.claudeYolu = claudeYolu;
     this.codexYolu = codexYolu || ayar.codexYolu || null;
+    this.agyYolu = agyYolu === undefined ? agyBul({ ayarYolu: ayar.agyYolu }) : agyYolu;
+    this.agyEv = agyEv; // testler için: Antigravity'nin resim klasörü kökü
     this.veriDosyasi = veriDosyasi;
     this.gorevler = [];
     this.sonId = 0;
     this.loglar = [];
     this._durum = {};
-    for (const id of [GENEL_MUDUR.id, ...ayar.calisanlar.map(c => c.id)]) this._durum[id] = { durum: 'bosta', aktivite: '' };
+    for (const id of this._tumIdler()) this._durum[id] = { durum: 'bosta', aktivite: '' };
     this._durdurulan = new Set();
     this._aktif = null;
     this._yuruyor = false;
@@ -105,14 +119,22 @@ export class GorevKutusu extends EventEmitter {
   bul(id) { return this.gorevler.find(g => g.id === Number(id)); }
   durumlar() { return Object.fromEntries(Object.entries(this._durum).map(([k, v]) => [k, { ...v }])); }
 
-  olustur({ metin, hedef = 'otomatik' } = {}) {
+  // kat: görevin hangi iş (kat) için olduğu; boşsa genel iş. Kat müdürüne verilen görevi o müdür planlar.
+  olustur({ metin, hedef = 'otomatik', kat = '' } = {}) {
     const m = typeof metin === 'string' ? metin.trim() : '';
     if (!m) throw new Error('Görev metni boş olamaz.');
     if (m.length > EN_COK_METIN) throw new Error(`Görev metni en çok ${EN_COK_METIN} karakter olabilir.`);
     let h = String(hedef ?? '').trim() || 'otomatik';
+    let katBilgi = this._kat(kat);
+    if (kat && String(kat).trim() && !katBilgi && idUret(String(kat)) !== idUret(this.ayar.zeminKat ?? '')) throw new Error(`Bilinmeyen kat: ${kat}.`);
+    const mudurKati = (this.ayar.katlar ?? []).find(k => k.mudur.id === h);
+    if (mudurKati) { katBilgi = mudurKati; h = 'otomatik'; }
     if (h === GENEL_MUDUR.id) h = 'otomatik';
     if (h !== 'otomatik' && !this._calisan(h)) throw new Error(`Bilinmeyen hedef: ${h}. "otomatik" ya da bir çalışanın id'si olmalı.`);
+    // Çalışana doğrudan verilen görevde kat seçilmediyse çalışanın kendi katı geçerli olur.
+    if (!katBilgi && h !== 'otomatik') katBilgi = this._kat(this._calisan(h).kat);
     const g = { id: ++this.sonId, metin: m, hedef: h, durum: 'sirada', olustu: simdi(), adimlar: [] };
+    if (katBilgi) { g.kat = katBilgi.ad; if (h === 'otomatik') g.planlayan = katBilgi.mudur.id; }
     this.gorevler.unshift(g);
     this._kirp();
     this._degisti(g);
@@ -140,6 +162,8 @@ export class GorevKutusu extends EventEmitter {
   // --- iç işler ---
 
   _calisan(id) { return this.ayar.calisanlar.find(c => c.id === id); }
+  _kat(ad) { const a = String(ad ?? '').trim(); return a ? (this.ayar.katlar ?? []).find(k => k.ad === a || k.id === idUret(a)) : null; }
+  _tumIdler() { return [GENEL_MUDUR.id, ...(this.ayar.katlar ?? []).map(k => k.mudur.id), ...this.ayar.calisanlar.map(c => c.id)]; }
 
   _yukle() {
     let veri = null;
@@ -203,6 +227,18 @@ export class GorevKutusu extends EventEmitter {
 
   _claudeVar() { return dosyaVar(this.claudeYolu); }
 
+  // CEO sohbetinde biriken şirket belleği (veri/sirket-bellegi.md); yoksa boş.
+  _sirketBilgisi() {
+    try { return fs.readFileSync(path.join(this.kok, 'veri', 'sirket-bellegi.md'), 'utf8').trim().slice(-SIRKET_BILGISI); } catch { return ''; }
+  }
+
+  // Onaylanan çalışan değişikliğinden sonra yeni çalışanlara masa aç, çıkanları sil.
+  calisanlarDegisti() {
+    const idler = new Set(this._tumIdler());
+    for (const id of idler) if (!this._durum[id]) this._durum[id] = { durum: 'bosta', aktivite: '' };
+    for (const id of Object.keys(this._durum)) if (!idler.has(id)) delete this._durum[id];
+  }
+
   _calistir(g, secenek) {
     const { sonuc, durdur } = surecBaslat(secenek);
     this._aktif = { gorevId: g.id, durdur };
@@ -265,14 +301,18 @@ export class GorevKutusu extends EventEmitter {
   }
 
   async _planla(g) {
-    const gm = GENEL_MUDUR.id;
+    // Kat görevini o katın müdürü, genel görevi genel müdür planlar.
+    const kat = this._kat(g.kat);
+    const gm = kat && g.planlayan === kat.mudur.id ? kat.mudur.id : GENEL_MUDUR.id;
+    const gmAd = gm === GENEL_MUDUR.id ? 'Genel müdür' : kat.mudur.ad;
     if (!this._claudeVar()) {
       this._durumAyarla(gm, 'hata', 'Claude Code yok');
       return this._gorevBitir(g, 'hata', CLAUDE_YOK);
     }
     this._durumAyarla(gm, 'dusunuyor', 'Plan yapıyor');
+    const motorlar = { codex: komutVar(this.codexYolu), antigravity: !!this.agyYolu && komutVar(this.agyYolu) };
     const r = await this._calistir(g, {
-      komut: this.claudeYolu, args: planArgs(planSistemi(this.ayar), this.ayar.model), cwd: this.kok, girdi: g.metin, zamanAsimiMs: PLAN_SURESI,
+      komut: this.claudeYolu, args: planArgs(planSistemi(this.ayar, this._sirketBilgisi(), motorlar, kat?.ad ?? ''), this.ayar.model), cwd: this.kok, girdi: g.metin, zamanAsimiMs: PLAN_SURESI,
     });
     if (r.durduruldu) {
       this._durumAyarla(gm, 'bosta');
@@ -281,19 +321,19 @@ export class GorevKutusu extends EventEmitter {
     const sonuc = sonucSatiri(r.stdout);
     if (r.kod !== 0 || !sonuc || sonuc.is_error) {
       this._durumAyarla(gm, 'hata', 'Plan yapamadı');
-      return this._gorevBitir(g, 'hata', 'Genel müdür plan yapamadı: ' + hataMetni(r, sonuc?.result));
+      return this._gorevBitir(g, 'hata', `${gmAd} plan yapamadı: ` + hataMetni(r, sonuc?.result));
     }
     let plan;
-    try { plan = planCoz(String(sonuc.result ?? ''), this.ayar); } catch (e) {
+    try { plan = planCoz(String(sonuc.result ?? ''), this.ayar, kat?.ad ?? ''); } catch (e) {
       this._durumAyarla(gm, 'hata', 'Plan okunamadı');
       return this._gorevBitir(g, 'hata', e.message);
     }
     if (!plan.adimlar.length) {
       this._durumAyarla(gm, 'hata', 'Uygun çalışan yok');
-      return this._gorevBitir(g, 'hata', 'Genel müdür uygun çalışan bulamadı: ' + (plan.ozet || 'nedenini yazmadı'));
+      return this._gorevBitir(g, 'hata', `${gmAd} uygun çalışan bulamadı: ` + (plan.ozet || 'nedenini yazmadı'));
     }
     this._durumAyarla(gm, 'bosta');
-    this._log(GENEL_MUDUR.ad, `Plan: ${plan.ozet || '-'} (${plan.adimlar.length} adım)`);
+    this._log(gm === GENEL_MUDUR.id ? GENEL_MUDUR.ad : kat.mudur.ad, `Plan: ${plan.ozet || '-'} (${plan.adimlar.length} adım)`);
     return plan;
   }
 
@@ -314,13 +354,36 @@ export class GorevKutusu extends EventEmitter {
     this._log(c.ad, `Görev ${g.id}: ${kisa(a.gorev, 120)}`);
 
     let girdi = `Görev: ${a.gorev}`;
+    // Ortak çalışan birçok iş için çalışır: bu görevin hangi iş için olduğunu bilsin.
+    if (g.kat) girdi += `\n\nBu görev "${g.kat}" işi için.`;
     if (g.hedef === 'otomatik' && a.gorev !== g.metin) girdi += `\n\nPatronun asıl isteği: ${g.metin}`;
     if (onceki) girdi += `\n\nÖnceki adımın raporu:\n${onceki.slice(0, ONCEKI_RAPOR)}`;
+    const bilgi = this._sirketBilgisi();
+    if (bilgi) girdi += `\n\nŞirket bilgisi (arka plan; işine yarayanı kullan):\n${bilgi}`;
     const ek = kurallar(c, this.ayar, raporRel);
 
     let r = null, rapor = '', hata = '';
-    if (c.motor === 'codex') {
-      if (!this.codexYolu) hata = 'Bu çalışan Codex ile çalışıyor ama ofis.ayar.json içinde "codexYolu" yok.';
+    if (c.motor === 'antigravity') {
+      if (!this.agyYolu || !komutVar(this.agyYolu)) hata = 'Bu çalışan Antigravity ile çalışıyor ama Antigravity (agy) bulunamadı. Antigravity\'yi kur ve bir kez açıp giriş yap; başka bir yere kurduysan ofis.ayar.json içine "agyYolu" yaz.';
+      else {
+        this._durumAyarla(c.id, 'calisiyor', 'Antigravity çalışıyor');
+        const metin = `KURAL: Dosya oluşturma, plan belgesi yazma, onay bekleme. İşi şimdi yap ve çıktının TAMAMINI doğrudan cevabında ver; cevabın rapor olarak kaydedilecek. Görsel istenirse generate_image ile üret ve cevapta ne ürettiğini yaz.\n\n`
+          + `${fs.readFileSync(tanimDosyasi, 'utf8')}\n\n`
+          + `Sen ${this.ayar.ofisAdi} ofisinde ${c.rol} olarak çalışıyorsun. Adın ${c.ad}, patronun ${this.ayar.patron}. Görev arka planda çalışıyor, soru soramazsın; bilgi eksikse makul bir varsayımla ilerle ve belirt. Hiçbir şeyi yayınlama, paylaşma, mesaj ya da e-posta gönderme.\n\n${girdi}`;
+        r = await this._calistir(g, { komut: this.agyYolu, args: agyArgs(metin, Math.round(ADIM_SURESI / 1000)), cwd: klasor, zamanAsimiMs: ADIM_SURESI + 60_000 });
+        const s = agySonucu(r.stdout);
+        rapor = s?.metin ?? '';
+        if (!r.durduruldu && (r.kod !== 0 || !s?.tamam || !rapor)) hata = hataMetni(r, s ? `Antigravity: ${s.durum}${rapor ? ` — ${rapor}` : ''}` : '');
+        if (s?.konusma && !hata) {
+          try {
+            const resimler = agyResimleriniKopyala(s.konusma, raporKlasoru, this.agyEv ? { ev: this.agyEv } : {});
+            if (resimler.length) rapor += `\n\nÜretilen görseller (rapor klasöründe): ${resimler.join(', ')}`;
+          } catch {}
+        }
+        if (s?.engellenen?.length && !hata) rapor += `\n\n(Güvenlik gereği engellenen işlemler: ${[...new Set(s.engellenen)].join(', ')})`;
+      }
+    } else if (c.motor === 'codex') {
+      if (!komutVar(this.codexYolu)) hata = 'Bu çalışan Codex ile çalışıyor ama Codex bulunamadı. Codex\'i kur (npm install -g @openai/codex), `codex login` ile giriş yap; başka bir yere kurduysan ofis.ayar.json içine "codexYolu" yaz.';
       else {
         const son = path.join(raporKlasoru, '.codex-son-mesaj.txt');
         this._durumAyarla(c.id, 'calisiyor', 'Codex çalışıyor');

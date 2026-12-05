@@ -2,3 +2,5 @@
 node_modules/
 baslangic-ofisi/veri/
 baslangic-ofisi/calisanlar/
+# Gerçek ofis ayarları (iş adları, çalışanlar) kişiseldir; depoya girmez.
+baslangic-ofisi/ofis.ayar.yerel.json

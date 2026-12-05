@@ -153,3 +153,14 @@ test('girisIpucu giriş hatasını tanır', () => {
   assert.match(girisIpucu('Invalid API key'), /giriş/);
   assert.equal(girisIpucu('dosya bulunamadı'), '');
 });
+
+test('komutVar yolu ya da PATH\'teki yalın adı denetler', async () => {
+  const { komutVar } = await import('../lib/motor.mjs');
+  const klasor = fs.mkdtempSync(path.join(os.tmpdir(), 'komutvar-'));
+  fs.writeFileSync(path.join(klasor, 'aracim.exe'), '');
+  assert.equal(komutVar(path.join(klasor, 'aracim.exe')), true);
+  assert.equal(komutVar(path.join(klasor, 'yok')), false);
+  assert.equal(komutVar('aracim', { platform: 'win32', path: klasor }), true);
+  assert.equal(komutVar('yok', { platform: 'win32', path: klasor }), false);
+  assert.equal(komutVar(''), false);
+});

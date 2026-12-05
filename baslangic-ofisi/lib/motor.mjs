@@ -7,7 +7,8 @@ import path from 'node:path';
 
 // Ajanlar aboneliğinle (claude girişinle) çalışır. Ortamda bir API anahtarı kalırsa Claude onu kullanır
 // ve ücretli API'den para harcar; o yüzden anahtarları ve iç oturum değişkenlerini temizliyoruz.
-const SIL = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDECODE', 'CLAUDE_PID'];
+// Google anahtarları da silinir: Antigravity ortamda bir Gemini anahtarı görürse aboneliğin yerine ücretli API'yi kullanabilir.
+const SIL = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDECODE', 'CLAUDE_PID', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_API_KEY'];
 const KALSIN = ['CLAUDE_CODE_GIT_BASH_PATH', 'CLAUDE_CODE_OAUTH_TOKEN'];
 
 export function temizOrtam(env = process.env) {
@@ -48,6 +49,14 @@ export function komutCoz(komut, { platform = process.platform, path: yol = proce
   return k;
 }
 
+// Komut gerçekten çalıştırılabilir mi? "codex" gibi yalın adlar PATH'te aranır.
+export function komutVar(komut, { platform = process.platform, path: yol = process.env.PATH } = {}) {
+  if (!komut) return false;
+  const g = komutCoz(komut, { platform, path: yol });
+  if (/[\\/]/.test(g)) return dosyaVar(g);
+  return klasorler(yol, platform).some(d => dosyaVar(path.join(d, g)));
+}
+
 // Claude Code'un yerini bulur: önce ayardaki yol, sonra PATH, sonra npm kurulumu, en son ~/.local/bin.
 export function claudeBul({ ayarYolu, path: yol = process.env.PATH, platform = process.platform, ev = os.homedir() } = {}) {
   if (ayarYolu && dosyaVar(ayarYolu)) return ayarYolu;
@@ -79,6 +88,67 @@ export function planArgs(sistem, model = 'sonnet') {
 export function ajanArgs(c, kurallar, model = 'sonnet') {
   const araclar = ['Read', 'Write', 'Edit', 'Glob', 'Grep', ...(c?.web ? ['WebSearch', 'WebFetch'] : [])];
   return ['-p', '--output-format', 'stream-json', '--verbose', '--model', model, '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', '--restricted', '--tools', araclar.join(','), '--allowedTools', ...araclar, '--append-system-prompt', kurallar, '--strict-mcp-config', '--mcp-config', BOS_MCP];
+}
+
+// Antigravity (agy) yerini bulur: ayardaki yol, PATH'teki "agy", sonra Windows'taki varsayılan kurulum yeri.
+export function agyBul({ ayarYolu, path: yol = process.env.PATH, platform = process.platform, yerelKlasor = process.env.LOCALAPPDATA } = {}) {
+  if (ayarYolu && komutVar(ayarYolu, { platform, path: yol })) return ayarYolu;
+  if (komutVar('agy', { platform, path: yol })) return 'agy';
+  const yerel = yerelKlasor ? path.join(yerelKlasor, 'agy', 'bin', platform === 'win32' ? 'agy.exe' : 'agy') : '';
+  return dosyaVar(yerel) ? yerel : null;
+}
+
+// Antigravity çalışanı "plan" modunda çalışır: hiçbir dosya yazmaz, komut çalıştırmaz, MCP ve bağlantı açma kapalı.
+// Kullanıcının Antigravity'si "Turbo" izinlerde olsa bile plan modu dosya yazmayı engeller (denendi).
+// Çıktı cevabın kendisidir; raporu ofis yazar.
+export const AGY_AYAR = JSON.stringify({
+  enableTerminalSandbox: true,
+  allowNonWorkspaceAccess: false,
+  permissions: { allow: [], deny: ['command', 'mcp', 'execute_url', 'download_url', 'write_file'] },
+});
+export const AGY_EN_COK_GIRDI = 28_000; // Windows komut satırı sınırının altında kalsın
+export function agyArgs(girdi, sureSn = 1800) {
+  return ['--output-format', 'json', '--mode', 'plan', '--print-timeout', `${sureSn}s`, '--settings', AGY_AYAR, `-p=${String(girdi).slice(0, AGY_EN_COK_GIRDI)}`];
+}
+
+// agy --output-format json çıktısının son satırı: { status, response, denied_actions }.
+export function agySonucu(stdout) {
+  const satirlar = String(stdout ?? '').trim().split(/\r?\n/);
+  for (let i = satirlar.length - 1; i >= 0; i--) {
+    try {
+      const o = JSON.parse(satirlar[i]);
+      const r = o?.result ?? o;
+      if (r && typeof r === 'object' && 'status' in r) {
+        return {
+          tamam: r.status === 'SUCCESS', metin: typeof r.response === 'string' ? r.response.trim() : '', durum: String(r.status),
+          konusma: typeof r.conversation_id === 'string' ? r.conversation_id : '',
+          engellenen: (r.denied_actions ?? []).map(d => d?.display_name || d?.action).filter(Boolean),
+        };
+      }
+    } catch {}
+  }
+  return null;
+}
+
+// Antigravity ürettiği resimleri kendi "brain/<konuşma>" klasörüne koyar. Onları çalışanın rapor klasörüne kopyalarız.
+const RESIM = /\.(png|jpe?g|webp|gif)$/i;
+export function agyResimleriniKopyala(konusma, hedef, { ev = os.homedir() } = {}) {
+  if (!/^[\w-]{8,80}$/.test(String(konusma ?? ''))) return [];
+  const kopyalanan = [];
+  for (const kok of ['antigravity-cli', 'antigravity']) {
+    const klasor = path.join(ev, '.gemini', kok, 'brain', konusma);
+    let liste = [];
+    try { liste = fs.readdirSync(klasor, { recursive: true }); } catch { continue; }
+    for (const d of liste) {
+      const tam = path.join(klasor, String(d));
+      if (!RESIM.test(tam) || !dosyaVar(tam)) continue;
+      const ad = path.basename(tam);
+      if (kopyalanan.includes(ad)) continue;
+      fs.copyFileSync(tam, path.join(hedef, ad));
+      kopyalanan.push(ad);
+    }
+  }
+  return kopyalanan;
 }
 
 export function codexArgs(cwd, sonMesajDosyasi) {

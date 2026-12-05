@@ -28,6 +28,19 @@ const AZ_HAREKET = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TENLER = ['#e9c6a1', '#dcb08a', '#cf9f76', '#e4bc95', '#d6a67c'];
 const SACLAR = ['#2b1e17', '#3a2a20', '#1e1b1a', '#4a3527', '#2f2620'];
 const PANTOLONLAR = ['#2f3542', '#3b3f4a', '#4b4338', '#283244'];
+// Kadın çalışanlar: saç renkleri (kahve, siyah, kumral, kızıl, sarı), bluz renkleri, saç biçimi (uzun / topuz / at kuyruğu).
+const KADIN_SACLAR = ['#3b2518', '#1f1a18', '#6b4a2f', '#7a3b22', '#b08850', '#4a2f22'];
+const KADIN_USTLER = ['#b6485f', '#e2d7c9', '#4c7a8c', '#8a5a9e', '#c47a3a', '#2f6f6a', '#d9a3a8'];
+const KADIN_SAC_BICIM = ['uzun', 'uzun', 'topuz', 'atkuyrugu', 'uzun'];
+const ERKEK_USTLER = ['#3f6e9c', '#5b6b4a', '#8a4b3a', '#2f5f5a', '#6a4f7a', '#b07a2a', '#4a4f5a', '#9a3f4a'];
+const GOMLEKLER = ['#f1efe9', '#cfe0f0', '#e9d9cf', '#d9e8d2', '#f3e6c8'];
+// Kimliğe göre hep aynı sırayla çıkan basit rastgele sayı üreteci (mulberry32).
+function tohum(metin) {
+  let h = 1779033703;
+  for (const ch of String(metin)) h = Math.imul(h ^ ch.codePointAt(0), 3432918353) >>> 0;
+  return () => { h = (h + 0x6D2B79F5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const sec2 = (r, liste) => liste[Math.floor(r() * liste.length)];
 // Duruşlar: kalça yüksekliği (py), gövde eğimi, kalça/diz/omuz/dirsek açıları ve baş (radyan).
 const POZ_OTUR = { py: 0.6, egil: 0.05, kL: -1.35, kR: -1.35, dL: 1.35, dR: 1.35, oLx: -0.45, oLz: 0.1, oRx: -0.45, oRz: -0.1, eL: -1.2, eR: -1.2, bx: 0, by: 0, bz: 0 };
 const POZ_AYAKTA = { py: 0.9, egil: 0, kL: 0, kR: 0, dL: 0.03, dR: 0.03, oLx: 0.05, oLz: -0.07, oRx: 0.05, oRz: 0.07, eL: -0.15, eR: -0.15, bx: 0, by: 0, bz: 0 };
@@ -37,7 +50,7 @@ const POZ_EGIL = { ...POZ_AYAKTA, py: 0.82, egil: 0.5, kL: -0.45, kR: -0.45, dL:
 const POZ_KANEPE = { ...POZ_OTUR, py: 0.53, egil: -0.1, oLx: -0.35, oLz: 0.12, eL: -1.0, oRx: -0.45, oRz: -0.12, eR: -1.5 };
 const POZ_FINCAN = { ...POZ_AYAKTA, oRx: -0.45, oRz: -0.1, eR: -1.35 };
 const POZ_YUDUM = { oRx: -0.7, oRz: -0.32, eR: -2.3, bx: -0.12 };
-const ARSIV_G = 3.6, ARSIV_Y = 2.1, KAPI_G = 0.95; // dosya-evrak odası: genişlik, cam duvar yüksekliği, kapı genişliği
+const ARSIV_G = 3.6, ARSIV_Y = 2.1, KAPI_G = 0.95, TOPLANTI_G = 4.2; // dosya-evrak odası: genişlik, cam duvar yüksekliği, kapı genişliği
 const MOLA_ARALIK = [150, 420]; // boştaki çalışanın kahve molasına çıkma aralığı, saniye
 const DUYGU_DURUM = { calisiyor: '💻', dusunuyor: '🤔', planlaniyor: '📝', bitti: '✅', hata: '😓' };
 const KLASOR_RENK = ['#2b2c2f', '#2b2c2f', '#545556', '#cbaf8b', '#e6e1d8', '#1f2a36', '#6b4a31', '#8d8e91'];
@@ -47,6 +60,31 @@ const YAT = { ara: 2.6, odaEn: 2.3, odaBoy: 2.6, koridor: 1.2, hol: 1.4, bolmeY:
 const YATIS_Y = 0.57; // yatan kişinin yerden yüksekliği: şilte üstü ve sırt kalınlığı
 const POZ_YAT = { ...POZ_AYAKTA, dL: 0.06, dR: 0.06, oLx: 0.04, oLz: -0.12, oRx: 0.04, oRz: 0.12, eL: -0.25, eR: -0.25, bx: 0.3 };
 const POZ_FENER = { ...POZ_AYAKTA, oRx: -0.5, eR: -1.1 }; // güvenlik feneri önüne tutar
+// Sohbette el kol hareketi; kavgada eller belde, öne eğik.
+const POZ_ANLAT = { ...POZ_AYAKTA, oRx: -0.9, oRz: -0.25, eR: -1.25, oLx: -0.3, eL: -0.6 };
+const POZ_KIZGIN = { ...POZ_AYAKTA, egil: 0.12, oLx: 0.1, oLz: -0.55, eL: -1.6, oRx: 0.1, oRz: 0.55, eR: -1.6, bx: 0.12 };
+
+// Baloncuk sözleri. {is} çalışanın son görevinden kısa bir parçayla doldurulur.
+const SOHBET = {
+  ac: ['Bu hafta nasıl gidiyor?', 'Bir fikrim var, dinler misin?', '{is} işinde fikrini alabilir miyim?', 'Kahve makinesi yine mi bozuk?', 'Patron bugün çok hareketli!', 'Öğlen ne yiyoruz?'],
+  cevap: ['Yoğunum ama fena değil.', 'Anlat bakalım!', 'Bence harika olur.', 'Biraz sonra bakarım, söz.', 'Aynen, ben de onu düşünüyordum.', 'Hiç sorma, koşturuyorum.'],
+  kapat: ['Süper, teşekkürler!', 'Tamam, haberleşiriz.', 'Anlaştık o zaman.', 'Hadi kolay gelsin!'],
+};
+const KAVGA = {
+  ac: ['Raporumu neden hâlâ okumadın?!', 'Yine benim masama kahve dökmüşsün!', 'Bu iş benim alanım, karışma!', '{is} işini neden bana sormadın?!', 'Toplantıya yine geç kaldın!'],
+  cevap: ['İşim başımdan aşkın, görmüyor musun?!', 'Hep beni suçluyorsun!', 'Tamam tamam, bağırma!', 'O zaman sen yap!', 'Asıl sen geç kaldın!'],
+  kapat: ['Hıh! Neyse…', 'Peki, haklısın galiba.', 'Bu konu kapanmadı!', 'Barıştık mı? Barıştık.'],
+};
+const DUSUNCE = {
+  calisiyor: ['{is}… şu kısmı nasıl yapsam?', 'Bunu bitirip kahveye gideceğim.', 'Patron bunu beğenecek mi acaba?', 'Az kaldı, az kaldı…', 'Kaynakları bir daha kontrol edeyim.'],
+  bosta: ['Yeni görev ne zaman gelecek?', 'Kahve mi alsam?', 'Bugün sakin…', 'Şu masayı bir toparlasam.', 'Hafta sonu planım ne?'],
+  bitti: ['Bitti! Raporu yazdım.', 'Oh be, teslim ettim.', 'Bunu iyi yaptım bence.'],
+  hata: ['Off, bir şey ters gitti…', 'Bunu tekrar denemem lazım.'],
+  dusunuyor: ['Kime ne versem…', 'Planı bir kurayım.', 'Önce şuna bakmalı…'],
+};
+const sec = liste => liste[Math.floor(Math.random() * liste.length)];
+const TOPLANTI_SOZ = ['Bu haftanın hedefleri neler?', '{is} işinde durum ne?', 'Bence önce müşteriye dönelim.', 'Bunu kim üstlenir?', 'Ben bakarım!',
+  'Not alıyorum.', 'Rakamları ekrana yansıtıyorum.', 'Bütçe buna yeter mi?', 'Cuma gününe yetişir.', 'Harika fikir!', 'Bir saniye, itiraz ediyorum.'];
 const DEVRIYE_ARALIK = [240, 540]; // güvenliğin mesai dışı devriye aralığı, saniye
 const yumusak = f => { const x = Math.min(1, Math.max(0, f)); return x * x * (3 - 2 * x); };
 const karisim = (a, b, f) => { const p = {}; for (const k in a) p[k] = a[k] + (b[k] - a[k]) * f; return p; };
@@ -511,10 +549,11 @@ export class OfisSahnesi {
   }
 
   _yerlesim() {
-    const gm = this.calisanlar[0];
-    const isciler = this.calisanlar.slice(1).filter(c => !c.yedek);
+    // Yönetim odası: zemin katta genel müdür, iş katlarında o katın müdürü (yonetici). Yönetici yoksa oda yok.
+    const gm = this.calisanlar.find(c => c.id === 'genel-mudur' || c.yonetici);
+    const isciler = this.calisanlar.filter(c => c !== gm && !c.yedek);
     const yedekler = this.calisanlar.filter(c => c.yedek);
-    const odalar = [{ ad: 'Yönetim', uyeler: [gm], yonetim: true }];
+    const odalar = gm ? [{ ad: gm.id === 'genel-mudur' ? 'Yönetim' : 'Müdür', uyeler: [gm], yonetim: true }] : [];
     if (this.ekipler.length) {
       for (const e of this.ekipler) {
         const u = isciler.filter(c => c.ekip === e.id);
@@ -549,6 +588,8 @@ export class OfisSahnesi {
       satirlar[kisa].push({ dinlenme: true, g0: DINLENME_G, d0: 0 });
       satirlar.forEach((s, i) => { if (gen(s) < gen(satirlar[kisa])) kisa = i; });
       satirlar[kisa].push({ arsiv: true, g0: ARSIV_G, d0: 0 });
+      satirlar.forEach((s, i) => { if (gen(s) < gen(satirlar[kisa])) kisa = i; });
+      satirlar[kisa].push({ toplanti: true, g0: TOPLANTI_G, d0: 0 });
       const icG = Math.max(...satirlar.map(gen));
       const derinlik = satirlar.map(s => Math.max(...s.map(o => o.d0)));
       const G = icG + KENAR * 2;
@@ -593,6 +634,7 @@ export class OfisSahnesi {
       for (const o of s) {
         if (o.dinlenme) { this._dinlenme(o, si); continue; }
         if (o.arsiv) { this._arsiv(o, si); continue; }
+        if (o.toplanti) { this._toplantiOdasi(o, si); continue; }
         this._oda(o);
         const bx = (o.g - o.sutun * POD_G) / 2, bz = (o.d - o.satir * POD_D) / 2;
         o.uyeler.forEach((c, i) => {
@@ -945,16 +987,44 @@ export class OfisSahnesi {
   // ahşap ustası önlüklü, video editörü kapüşonlu.
   _stil(c, sira) {
     const m = `${c.id} ${c.rol}`.toLowerCase();
-    const s = { ten: TENLER[sira % TENLER.length], sac: SACLAR[sira % SACLAR.length], sakal: sira % 3 !== 1, gozluk: false,
-      ust: null, kol: null, yaka: false, kravat: false, onluk: false, kapusonlu: false,
-      pantolon: PANTOLONLAR[sira % PANTOLONLAR.length], ayakkabi: sira % 2 ? '#3a2a1f' : '#1c1c1e' };
-    if (c.id === 'genel-mudur') Object.assign(s, { ust: '#26334b', yaka: true, kravat: true, sakal: true, sac: '#5a524b', sakalRenk: '#7b746d', pantolon: '#26334b' });
-    else if (c.yedek) Object.assign(s, { ust: '#3f5d4c', yaka: true, sakal: true });
-    else if (/muhasebe/.test(m)) Object.assign(s, { ust: '#414857', kol: '#f1efe9', yaka: true, gozluk: true });
-    else if (/ahşap|ahsap/.test(m)) Object.assign(s, { onluk: true, sakal: true });
-    else if (/edit[oö]r/.test(m)) Object.assign(s, { kapusonlu: true });
-    else if (/güvenlik|guvenlik/.test(m)) Object.assign(s, { ust: '#2c3038', yaka: true, sakal: true });
-    else if (/rakip|site|web/.test(m)) s.gozluk = true;
+    const r = tohum(c.id || String(sira)); // her çalışana hep aynı çıkan kendi görünüşü
+    const kadin = c.cinsiyet === 'kadin';
+    const s = { ten: sec2(r, TENLER), sac: sec2(r, kadin ? KADIN_SACLAR : SACLAR), gozluk: false,
+      ust: null, kol: null, yaka: false, kravat: false, onluk: false, kapusonlu: false, giysi: 'tisort',
+      pantolon: sec2(r, PANTOLONLAR), ayakkabi: sec2(r, ['#3a2a1f', '#1c1c1e', '#5a4a3a', '#e8e4dc']),
+      kilo: 0.94 + r() * 0.3, yas: r() < 0.18 ? 'yasli' : r() < 0.5 ? 'orta' : 'genc', kadin };
+    // Saç: erkekte kısa / yana taralı / kıvırcık / kel; kadında uzun / topuz / at kuyruğu / kısa kesim / kıvırcık uzun.
+    s.sacBicim = kadin ? sec2(r, ['uzun', 'uzun', 'topuz', 'atkuyrugu', 'kisaKadin', 'kivircikUzun'])
+      : sec2(r, s.yas === 'genc' ? ['kisa', 'yanaTarali', 'kivircik', 'kisa'] : ['kisa', 'yanaTarali', 'kel', 'kivircik']);
+    s.sakalTur = kadin ? 'yok' : sec2(r, ['yok', 'yok', 'tam', 'kece', 'biyik', 'kirli']);
+    if (s.yas === 'yasli') { s.sac = sec2(r, ['#a9a39b', '#cfcac2', '#8c867e']); s.gozluk = r() < 0.6; }
+    else if (s.yas === 'orta' && !kadin && r() < 0.35) s.sac = '#6b645c'; // kırlaşmış
+    s.gozluk ||= r() < 0.22;
+    s.kulaklik = r() < 0.18;
+    // Kıyafet: tişört, gömlek, kazak, yelek, kapüşonlu; kadında bluz, elbise, etek de var.
+    s.giysi = sec2(r, kadin ? ['bluz', 'elbise', 'etek', 'kazak', 'gomlek', 'bluz'] : ['tisort', 'gomlek', 'kazak', 'yelek', 'kapusonlu', 'tisort']);
+    s.ust = sec2(r, kadin ? KADIN_USTLER : ERKEK_USTLER);
+
+    if (c.id === 'genel-mudur' || c.yonetici) {
+      // Yöneticiler takım elbiseli; genel müdür kır saçlı, kravatlı.
+      Object.assign(s, { giysi: 'ceket', ust: sec2(r, ['#26334b', '#2f2f35', '#3d3a4a', '#4a3a33']), yaka: true, kravat: !kadin, kulaklik: false,
+        pantolon: '#26334b' });
+      if (c.id === 'genel-mudur') Object.assign(s, { yas: 'orta', sac: kadin ? '#4a3a30' : '#5a524b', sakalTur: kadin ? 'yok' : 'tam', sakalRenk: '#7b746d', kilo: 1.08 });
+    } else if (c.yedek) Object.assign(s, { ust: '#3f5d4c', yaka: true, giysi: 'ceket' });
+    else if (/muhasebe/.test(m)) Object.assign(s, { ust: '#414857', kol: '#f1efe9', yaka: true, gozluk: true, giysi: 'yelek' });
+    else if (/ahşap|ahsap/.test(m)) Object.assign(s, { onluk: true });
+    else if (/edit[oö]r|tasar/.test(m) && !kadin) Object.assign(s, { kapusonlu: true, giysi: 'kapusonlu' });
+    else if (/güvenlik|guvenlik/.test(m)) Object.assign(s, { ust: '#2c3038', yaka: true, giysi: 'ceket' });
+    else if (/rakip|site|web|araştır|arastir/.test(m)) s.gozluk = true;
+    if (s.giysi === 'kapusonlu') s.kapusonlu = true;
+    if (s.giysi === 'gomlek') Object.assign(s, { yaka: true, ust: sec2(r, GOMLEKLER) });
+    if (s.giysi === 'yelek') Object.assign(s, { yaka: true, kol: sec2(r, GOMLEKLER) });
+    if (s.giysi === 'elbise' || s.giysi === 'etek') s.pantolon = sec2(r, ['#2b2b30', '#3a2f2f', '#d8b9a0']); // çorap
+    if (s.giysi === 'elbise') s.etekRenk = s.ust;
+    if (s.giysi === 'etek') s.etekRenk = sec2(r, ['#2f3542', '#5a3a3a', '#3b4a3a', '#c9b79a']);
+    s.sakal = s.sakalTur !== 'yok';
+    if (kadin) Object.assign(s, { kolye: !!c.yonetici || c.id === 'genel-mudur' || r() < 0.3, kravat: false,
+      ayakkabi: sec2(r, ['#5a2a2a', '#1c1c1e', '#7a5a3a', '#c9b79a']) });
     return s;
   }
 
@@ -997,8 +1067,13 @@ export class OfisSahnesi {
     const pelvis = new THREE.Group();
     grup.add(pelvis);
     const kalca = parca(g.kalca, pantM, 0, -0.01, 0);
-    kalca.scale.set(0.155, 0.1, 0.115);
+    kalca.scale.set(0.155 * s.kilo, 0.1, 0.115 * s.kilo);
     pelvis.add(kalca);
+    if (s.etekRenk) {
+      // Etek / elbisenin eteği: kalçadan dizin üstüne inen hafif genişleyen silindir.
+      const etek = parca(new THREE.CylinderGeometry(0.15 * s.kilo, 0.2 * s.kilo, s.giysi === 'elbise' ? 0.3 : 0.24, 18, 1, true), M(s.etekRenk, { side: THREE.DoubleSide }), 0, -0.1, 0.005);
+      pelvis.add(etek);
+    }
     const bacak = sx => {
       const kok = new THREE.Group(); kok.position.set(sx * 0.085, -0.02, 0); pelvis.add(kok);
       kok.add(parca(g.uyluk, pantM, 0, -0.2, 0));
@@ -1011,8 +1086,26 @@ export class OfisSahnesi {
     const govdeG = new THREE.Group();
     pelvis.add(govdeG);
     const govde = parca(g.govde, ustM);
-    govde.scale.set(1.18, 1, 0.74);
+    govde.scale.set((s.kadin ? 1.06 : 1.18) * s.kilo, 1, (s.kadin ? 0.78 : 0.74) * (0.6 + 0.4 * s.kilo));
     govdeG.add(govde);
+    if (s.giysi === 'kazak' || s.giysi === 'tisort' || s.giysi === 'bluz') {
+      // Yaka: kazakta kalın balıkçı/bisiklet yaka, tişört ve bluzda ince yaka şeridi.
+      const yk = parca(new THREE.TorusGeometry(0.058, s.giysi === 'kazak' ? 0.02 : 0.008, 8, 22), M(s.giysi === 'kazak' ? s.ust : '#000000', { transparent: s.giysi !== 'kazak', opacity: 0.35 }), 0, 0.585, 0.004);
+      yk.rotation.x = Math.PI / 2 - 0.2;
+      yk.scale.set(1.15 * s.kilo, 1, 1);
+      if (s.giysi === 'kazak') yk.material.color.offsetHSL(0, 0, -0.06);
+      govdeG.add(yk);
+    }
+    if (s.giysi === 'yelek') {
+      // Yeleğin önündeki düğme çizgisi.
+      for (let i = 0; i < 3; i++) govdeG.add(parca(this._dugmeGeo ||= new THREE.SphereGeometry(0.008, 6, 5), koyuM, 0, 0.42 - i * 0.07, 0.118 + i * 0.002));
+    }
+    if (s.kolye) {
+      // Kadın yöneticide kravat yerine ince altın kolye.
+      const ky = parca(new THREE.TorusGeometry(0.06, 0.004, 6, 24, Math.PI), this._altinM ||= malzeme('#d4b06a', { roughness: 0.3, metalness: 0.8 }), 0, 0.565, 0.075);
+      ky.rotation.set(Math.PI / 2 + 0.5, 0, Math.PI);
+      govdeG.add(ky);
+    }
     if (s.yaka) {
       // Ceketin ya da yeleğin içinden görünen gömlek, genel müdürde kravat.
       const v = parca(new THREE.PlaneGeometry(0.075, 0.075), this._gomlekM ||= malzeme('#f4f2ee', { roughness: 0.7 }), 0, 0.525, 0.112);
@@ -1036,14 +1129,92 @@ export class OfisSahnesi {
     govdeG.add(parca(g.boyun, tenM, 0, 0.64, 0));
 
     const bas = new THREE.Group();
-    bas.position.y = 0.77;
+    bas.position.y = 0.79;
+    bas.scale.setScalar(1.14); // biraz iri baş: yüz ifadesi ve saç uzaktan seçilsin (oyun karakteri havası)
     govdeG.add(bas);
     const kafa = parca(g.kafa, tenM);
     kafa.scale.set(0.94, 1.12, 1);
-    const sac = parca(g.sac, sacM, 0, 0.014, -0.008);
-    sac.scale.set(0.95, 1.1, 1.02);
-    sac.rotation.x = -0.55;
-    bas.add(kafa, sac);
+    bas.add(kafa);
+    if (s.sacBicim !== 'kel') {
+      const sac = parca(g.sac, sacM, 0, 0.014, -0.008);
+      sac.scale.set(0.95, 1.1, 1.02);
+      sac.rotation.x = -0.55;
+      bas.add(sac);
+    }
+    if (!s.kadin) {
+      const eg = this._erkekGeo ||= {
+        bukle: new THREE.SphereGeometry(0.034, 10, 8),
+        kabarik: new THREE.SphereGeometry(0.06, 12, 10),
+        cember: new THREE.TorusGeometry(0.098, 0.022, 8, 24, Math.PI * 1.25),
+      };
+      if (s.sacBicim === 'kivircik') {
+        // Kıvırcık: başın üstünü saran küçük bukleler.
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2, y = 0.075 + (i % 2) * 0.02;
+          bas.add(parca(eg.bukle, sacM, Math.cos(a) * 0.075, y, Math.sin(a) * 0.07 - 0.012));
+        }
+        bas.add(parca(eg.kabarik, sacM, 0, 0.1, -0.01));
+      } else if (s.sacBicim === 'yanaTarali') {
+        // Yana taralı: bir yanda kabarık perçem.
+        const p = parca(eg.kabarik, sacM, 0.035, 0.09, 0.035);
+        p.scale.set(1.25, 0.55, 0.9);
+        bas.add(p);
+      } else if (s.sacBicim === 'kel') {
+        // Kel: yanlarda ve arkada kalan saç halkası.
+        const h = parca(eg.cember, sacM, 0, 0.005, -0.012);
+        h.rotation.set(Math.PI / 2 + 0.25, 0, Math.PI * -0.125 + Math.PI);
+        h.scale.set(1, 1.05, 0.55);
+        bas.add(h);
+      }
+    }
+    if (s.kadin) {
+      // Uzaktan da belli olsun diye saç başın arkasından omuzlara iner; topuzda başın arkasında top, at kuyruğunda arkada sallanan tutam.
+      const gg = this._kadinGeo ||= {
+        uzun: new THREE.CapsuleGeometry(0.105, 0.16, 6, 16),
+        yan: new THREE.CapsuleGeometry(0.03, 0.15, 4, 10),
+        topuz: new THREE.SphereGeometry(0.06, 16, 12),
+        kuyruk: new THREE.CapsuleGeometry(0.035, 0.2, 4, 10),
+        kakul: new THREE.SphereGeometry(0.112, 24, 8, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.18, Math.PI * 0.2),
+        kupe: new THREE.SphereGeometry(0.011, 8, 6),
+      };
+      const kakul = parca(gg.kakul, sacM, 0, 0.012, 0.004); // alna düşen saç
+      kakul.scale.set(0.97, 1.08, 1.03);
+      bas.add(kakul);
+      if (s.sacBicim === 'uzun') {
+        const arka = parca(gg.uzun, sacM, 0, -0.1, -0.05);
+        arka.scale.set(1.02, 1, 0.55);
+        arka.rotation.x = 0.12;
+        bas.add(arka);
+        for (const sx of [-1, 1]) {
+          const yan = parca(gg.yan, sacM, sx * 0.088, -0.075, 0.015);
+          yan.rotation.z = sx * 0.12;
+          bas.add(yan);
+        }
+      } else if (s.sacBicim === 'topuz') {
+        bas.add(parca(gg.topuz, sacM, 0, 0.07, -0.1));
+      } else if (s.sacBicim === 'kisaKadin') {
+        // Kısa kesim (küt): çeneye kadar inen yanlar, kısa arka.
+        const arka = parca(gg.uzun, sacM, 0, -0.035, -0.055);
+        arka.scale.set(1.0, 0.45, 0.55);
+        bas.add(arka);
+        for (const sx of [-1, 1]) { const yan = parca(gg.yan, sacM, sx * 0.09, -0.04, 0.01); yan.scale.set(1.2, 0.7, 1.1); bas.add(yan); }
+      } else if (s.sacBicim === 'kivircikUzun') {
+        // Kıvırcık uzun: başın arkasından omuzlara dökülen bukleler.
+        const bukle = this._bukleGeo ||= new THREE.SphereGeometry(0.04, 10, 8);
+        for (let i = 0; i < 18; i++) {
+          const a = -Math.PI * 0.15 + (i % 6) / 5 * Math.PI * 1.3, y = 0.05 - Math.floor(i / 6) * 0.075;
+          bas.add(parca(bukle, sacM, Math.cos(a + Math.PI / 2) * 0.1, y, -Math.abs(Math.sin(a + Math.PI / 2)) * 0.07 - 0.03));
+        }
+      } else {
+        const baglama = parca(gg.topuz, sacM, 0, 0.03, -0.1);
+        baglama.scale.setScalar(0.55);
+        bas.add(baglama);
+        const kuyruk = parca(gg.kuyruk, sacM, 0, -0.08, -0.14);
+        kuyruk.rotation.x = 0.35;
+        bas.add(kuyruk);
+      }
+      for (const sx of [-1, 1]) bas.add(parca(gg.kupe, this._altinM ||= malzeme('#d4b06a', { roughness: 0.3, metalness: 0.8 }), sx * 0.1, -0.035, 0.005));
+    }
     for (const sx of [-1, 1]) {
       const kulak = parca(g.kulak, tenM, sx * 0.097, -0.005, 0);
       kulak.scale.set(0.45, 1, 0.75);
@@ -1056,14 +1227,40 @@ export class OfisSahnesi {
     const burun = parca(g.burun, tenM, 0, -0.012, 0.104);
     burun.scale.set(0.8, 1.05, 1.15);
     bas.add(burun);
-    if (s.sakal) {
+    const agiz = () => bas.add(parca(g.agiz, M(s.kadin ? '#b0505a' : '#9a5b4c', { roughness: 0.6 }), 0, -0.047, 0.097));
+    if (s.sakalTur === 'tam') {
       const sakal = parca(g.sakal, sakalM);
       sakal.scale.set(0.95, 1.12, 1.03);
       bas.add(sakal, parca(g.biyik, sakalM, 0, -0.03, 0.1));
-    } else bas.add(parca(g.agiz, M('#9a5b4c', { roughness: 0.6 }), 0, -0.047, 0.097));
+    } else if (s.sakalTur === 'kirli') {
+      // Kirli sakal: yüzün altında hafif gölge.
+      const sakal = parca(g.sakal, M(s.sac, { transparent: true, opacity: 0.45 }));
+      sakal.scale.set(0.96, 1.1, 1.02);
+      bas.add(sakal);
+      agiz();
+    } else if (s.sakalTur === 'kece') {
+      // Keçi sakalı: çenede küçük tutam ve bıyık.
+      const ks = parca(this._keceGeo ||= new THREE.SphereGeometry(0.03, 10, 8), sakalM, 0, -0.085, 0.078);
+      ks.scale.set(0.9, 1.3, 0.8);
+      bas.add(ks, parca(g.biyik, sakalM, 0, -0.03, 0.1));
+    } else if (s.sakalTur === 'biyik') {
+      bas.add(parca(g.biyik, sakalM, 0, -0.03, 0.1));
+      agiz();
+    } else agiz();
+    if (s.kulaklik) {
+      // Kulaklık: başın üstünden geçen bant ve iki kulak yastığı.
+      const km = this._kulaklikM ||= malzeme('#1f2023', { roughness: 0.4, metalness: 0.3 });
+      const bant = parca(this._bantGeo ||= new THREE.TorusGeometry(0.112, 0.009, 6, 24, Math.PI), km, 0, 0.0, 0);
+      bas.add(bant);
+      for (const sx of [-1, 1]) { const y = parca(this._yastikGeo ||= new THREE.CylinderGeometry(0.035, 0.035, 0.03, 16), km, sx * 0.108, -0.005, 0); y.rotation.z = Math.PI / 2; bas.add(y); }
+    }
+    if (s.yas === 'yasli') {
+      // Yaşlı: alında ince çizgiler.
+      for (let i = 0; i < 2; i++) bas.add(parca(g.kas, M('#000000', { transparent: true, opacity: 0.25 }), 0, 0.064 + i * 0.012, 0.094));
+    }
 
     const kol = sx => {
-      const omuz = new THREE.Group(); omuz.position.set(sx * 0.198, 0.5, 0); govdeG.add(omuz);
+      const omuz = new THREE.Group(); omuz.position.set(sx * (s.kadin ? 0.182 : 0.198) * (0.75 + 0.25 * s.kilo), 0.5, 0); govdeG.add(omuz);
       omuz.add(parca(g.omuz, kolM), parca(g.ustKol, kolM, 0, -0.145, 0));
       const dirsek = new THREE.Group(); dirsek.position.y = -0.29; omuz.add(dirsek);
       dirsek.add(parca(g.onKol, kolM, 0, -0.13, 0));
@@ -1899,7 +2096,7 @@ export class OfisSahnesi {
     this.dunya.add(kapi);
     this.kapilar.push({ x: kapiX, z: onZ, acilir: this._acilir(v => { kapi.position.x = kapiX + v * (KAPI_G - 0.04); }) });
     // Kapının üstünde levha
-    const levhaM = new THREE.MeshStandardMaterial({ map: levhaDokusu('ARŞİV'), roughness: 0.4, emissive: '#ffffff', emissiveIntensity: 0.15 });
+    const levhaM = new THREE.MeshStandardMaterial({ map: levhaDokusu('KÜTÜPHANE'), roughness: 0.4, emissive: '#ffffff', emissiveIntensity: 0.15 });
     levhaM.emissiveMap = levhaM.map;
     this.ledler.push({ tur: 'isik', m: levhaM, gunduz: 0.15, gece: 0.7 });
     const levha = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.165), levhaM);
@@ -1912,7 +2109,11 @@ export class OfisSahnesi {
     let ax = x + (g - (rafG * 2 + dolapG * 2 + ara * 3)) / 2;
     const rafZ = z + 0.3, dolapZ = z + 0.41;
     const rafX = [], dolaplar = [];
-    const rafKur = () => { const r = this._arsivRafi(rafG); r.position.set(ax + rafG / 2, 0, rafZ); this.dunya.add(r); rafX.push(ax + rafG / 2); ax += rafG + ara; };
+    const rafKur = () => {
+      const r = this._arsivRafi(rafG); r.position.set(ax + rafG / 2, 0, rafZ); this.dunya.add(r); rafX.push(ax + rafG / 2); ax += rafG + ara;
+      r.traverse(o => { o.userData.id = 'kutuphane'; }); // raflara tıklayınca kütüphane (API anahtarları) açılır
+      this.tiklanabilir.push(r);
+    };
     const dolapKur = () => {
       const dd = this._dosyaDolabi(); dd.grup.position.set(ax + dolapG / 2, 0, dolapZ); this.dunya.add(dd.grup);
       dolaplar.push({ x: ax + dolapG / 2, cekmeceler: dd.cekmeceler }); ax += dolapG + ara;
@@ -1983,6 +2184,79 @@ export class OfisSahnesi {
     this.arsiv = { satir, kapiX, icZ: onZ - 0.7, durZ: z + 1.35, dolaplar, sira: 0,
       klasor, sirt, delik, kap, kutular, kutuEt, kutuKap: kutuYer.length, yiginlar, masaY };
     this._dosyaGuncelle();
+  }
+
+  // Toplantı odası: cam duvarlar, önde kapı boşluğu, ortada uzun masa ve sandalyeler, arka duvarda ekran.
+  _toplantiOdasi(L, satir) {
+    const { x, z, g, d } = L;
+    this._parke ||= parkeDokusu();
+    const p = this._parke.clone();
+    p.repeat.set(g / 4, d / 4);
+    p.needsUpdate = true;
+    const zemin = new THREE.Mesh(new THREE.PlaneGeometry(g, d), malzeme('#cfc9bf', { map: p, roughness: 0.6 }));
+    zemin.rotation.x = -Math.PI / 2;
+    zemin.position.set(x + g / 2, 0.006, z + d / 2);
+    zemin.receiveShadow = true;
+    this.dunya.add(zemin);
+    const kapiX = x + g / 2, onZ = z + d;
+    this._camDuvar(x, z, x + g, z, ARSIV_Y);
+    this._camDuvar(x, z, x, onZ, ARSIV_Y);
+    this._camDuvar(x + g, z, x + g, onZ, ARSIV_Y);
+    this._camDuvar(x, onZ, kapiX - KAPI_G / 2, onZ, ARSIV_Y);
+    this._camDuvar(kapiX + KAPI_G / 2, onZ, x + g, onZ, ARSIV_Y);
+    for (const [px, pz] of [[x, z], [x + g, z], [x, onZ], [x + g, onZ], [kapiX - KAPI_G / 2, onZ], [kapiX + KAPI_G / 2, onZ]]) {
+      const dk = kutu(0.045, ARSIV_Y + 0.02, 0.045, this.aluM);
+      dk.position.set(px, (ARSIV_Y + 0.02) / 2, pz);
+      this.dunya.add(dk);
+    }
+    const levhaM = new THREE.MeshStandardMaterial({ map: levhaDokusu('TOPLANTI'), roughness: 0.4, emissive: '#ffffff', emissiveIntensity: 0.15 });
+    levhaM.emissiveMap = levhaM.map;
+    this.ledler.push({ tur: 'isik', m: levhaM, gunduz: 0.15, gece: 0.7 });
+    const levha = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.165), levhaM);
+    levha.position.set(kapiX, ARSIV_Y + 0.15, onZ + 0.02);
+    const levhaArka = kutu(0.7, 0.2, 0.025, this.siyah, false); levhaArka.position.set(kapiX, ARSIV_Y + 0.15, onZ + 0.005);
+    this.dunya.add(levhaArka, levha);
+
+    // Masa: odanın ortasında, kapıya dik uzun masa; iki yanda sandalyeler.
+    const masaY = 0.74, mg = Math.min(2.4, g - 1.6), md = 0.95;
+    const mx = x + g / 2, mz = z + Math.max(1.3, d / 2 - 0.15);
+    const tabla = kutu(mg, 0.05, md, this.ceviz); tabla.position.set(mx, masaY - 0.025, mz);
+    this.dunya.add(tabla);
+    for (const sx of [-1, 1]) {
+      const ayak = kutu(0.08, masaY - 0.05, md * 0.7, this.siyah); ayak.position.set(mx + sx * (mg / 2 - 0.25), (masaY - 0.05) / 2, mz);
+      this.dunya.add(ayak);
+    }
+    // Masada not defterleri ve bir sürahi.
+    for (const [ox, oz] of [[-0.6, -0.22], [0.1, 0.24], [0.7, -0.2]]) {
+      const n = kutu(0.2, 0.012, 0.27, this._renk('#f7f4ee', { roughness: 0.85 }), false); n.position.set(mx + ox, masaY + 0.006, mz + oz); n.rotation.y = ox * 0.3;
+      this.dunya.add(n);
+    }
+    const surahi = silindir(0.05, 0.06, 0.22, new THREE.MeshStandardMaterial({ color: '#cfe7f5', transparent: true, opacity: 0.55, roughness: 0.1 }), 16);
+    surahi.position.set(mx - 0.1, masaY + 0.11, mz);
+    this.dunya.add(surahi);
+    // Arka duvarda ekran.
+    const ekran = kutu(1.5, 0.85, 0.05, this.siyah); ekran.position.set(mx, 1.45, z + 0.12);
+    const ekranYuz = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.76), new THREE.MeshStandardMaterial({ color: '#1d3a5a', emissive: '#2f6fae', emissiveIntensity: 0.35, roughness: 0.3 }));
+    ekranYuz.position.set(mx, 1.45, z + 0.151);
+    this.dunya.add(ekran, ekranYuz);
+    const bitki = this._bitki(0.9, '#2a2724'); bitki.position.set(x + 0.35, 0, onZ - 0.4);
+    this.dunya.add(bitki);
+
+    // Koltuklar: masanın iki uzun yanında; kişi masaya bakarak oturur.
+    const koltuklar = [];
+    const n = Math.max(2, Math.floor(mg / 0.75));
+    for (let i = 0; i < n; i++) {
+      const kx = mx - mg / 2 + mg * (i + 0.5) / n;
+      for (const [sz, bak] of [[-1, 0], [1, Math.PI]]) {
+        const kz = mz + sz * (md / 2 + 0.32);
+        const sandalye = this._sandalye();
+        sandalye.position.set(kx, 0, kz + sz * 0.08);
+        sandalye.rotation.y = bak;
+        this.dunya.add(sandalye);
+        koltuklar.push({ x: kx, z: kz, bak, sandalye });
+      }
+    }
+    this.toplanti = { satir, kapiX, icZ: onZ - 0.45, kenarX: [mx - mg / 2 - 0.45, mx + mg / 2 + 0.45], koltuklar, dolu: koltuklar.map(() => null), bitis: 0, sonSoz: 0 };
   }
 
   // Arşivdeki dosya sayısını raflara, kutulara ve kâğıt yığınlarına yansıtır.
@@ -2099,6 +2373,16 @@ export class OfisSahnesi {
     return g;
   }
 
+  // Başın üstünde konuşma baloncuğu (tur 'soz') ya da düşünce bulutu (tur 'dusunce'). {is} son görevle dolar.
+  _konus(m, metin, tur = 'soz', sure = 3) {
+    if (!m?.baloncukEl || !metin) return;
+    const is = (m.sonIs || '').split(/\s+/).slice(0, 4).join(' ');
+    m.baloncukEl.textContent = metin.replace('{is}', is ? `"${is}…"` : 'Şu');
+    m.baloncukEl.dataset.tur = tur;
+    m.baloncukEl.hidden = false;
+    m.baloncukBitis = this.saat.elapsedTime + sure;
+  }
+
   // Etiketin köşesinde birkaç saniyelik duygu baloncuğu.
   _duygu(m, e, sure = 3) {
     if (!m?.duyguEl || !e) return;
@@ -2173,9 +2457,10 @@ export class OfisSahnesi {
       b.className = 'ofis3d-etiket';
       b.dataset.durum = 'bosta';
       b.title = `${m.c.rol}: görev vermek için tıkla`;
-      b.innerHTML = '<b></b><span hidden></span><i class="duygu" aria-hidden="true"></i>';
+      b.innerHTML = '<b></b><span hidden></span><i class="duygu" aria-hidden="true"></i><em class="baloncuk" hidden></em>';
       b.querySelector('b').textContent = m.c.kisa || m.c.rol;
       m.duyguEl = b.querySelector('.duygu');
+      m.baloncukEl = b.querySelector('.baloncuk');
       b.addEventListener('click', () => this.ayar.secildi?.(m.id));
       this.katman.appendChild(b);
       m.etiket = b;
@@ -2228,7 +2513,7 @@ export class OfisSahnesi {
       liste.push({ m, x: p[0], y: p[1] });
     }
     // Önce iş yapanlar yerleşir, sonra öndekiler (ekranda alttakiler).
-    const oncelik = m => (AKTIVITE_GOSTER.has(m.durum) || m.duyguBitis ? 1 : 0);
+    const oncelik = m => (AKTIVITE_GOSTER.has(m.durum) || m.duyguBitis || m.baloncukBitis ? 1 : 0);
     liste.sort((a, b) => oncelik(b.m) - oncelik(a.m) || b.y - a.y);
     for (const e of liste) {
       const { w, h } = e.m;
@@ -2266,6 +2551,7 @@ export class OfisSahnesi {
       this.saat.elapsedTime += dt;
       const t = this.saat.elapsedTime;
       if (!(t - this._dkT < 1)) { this._dkT = t; this._dk = this._dakika(); }
+      this._toplantiPlanla(t);
       for (const m of this.masalar.values()) this._canlandir(m, t, dt);
       this._zarflariIlerlet(dt, t);
       this._mekanizmalar(t, dt);
@@ -2318,6 +2604,9 @@ export class OfisSahnesi {
   // Sayfa açılırken eski görevler için zarf uçurma.
   gecmis(gorevler) {
     let biten = 0, enKucuk = Infinity;
+    for (const g of [...(gorevler || [])].sort((a, b) => a.id - b.id)) {
+      for (const a of g.adimlar || []) { const k = this.masalar.get(a.birim); if (k && a.gorev) k.sonIs = a.gorev; }
+    }
     for (const g of gorevler || []) {
       (g.adimlar || []).forEach((a, i) => this.gorulen.add(`${g.id}-${i}`));
       if (g.degerlendirme) this.gorulen.add(`${g.id}-dg`);
@@ -2332,15 +2621,19 @@ export class OfisSahnesi {
   }
 
   gorev(g) {
-    const gm = this.masalar.get('genel-mudur');
+    // Planı yapan: genel müdür ya da (iş katlarında) o katın müdürü.
+    const pl = g.planlayan || 'genel-mudur';
+    const gm = this.masalar.get(pl);
     (g.adimlar || []).forEach((a, i) => {
       const anahtar = `${g.id}-${i}`;
+      const kisi = this.masalar.get(a.birim);
+      if (kisi && a.gorev && a.durum !== 'sirada') kisi.sonIs = a.gorev; // baloncuklarda "{is}" buradan gelir
       if (this.gorulen.has(anahtar)) return;
       if (a.durum === 'calisiyor') {
         this.gorulen.add(anahtar);
-        // Genel müdür planladıysa görevi kendisi götürür; doğrudan verilen görevi çalışan görev kutusundan alır.
-        const otomatik = g.hedef === 'otomatik' && gm && a.birim !== 'genel-mudur';
-        if (otomatik ? this._isVer('genel-mudur', 'teslim', a.birim) : this._isVer(a.birim, 'getir')) return;
+        // Müdür planladıysa görevi kendisi götürür; doğrudan verilen görevi çalışan görev kutusundan alır.
+        const otomatik = g.hedef === 'otomatik' && gm && a.birim !== pl;
+        if (otomatik ? this._isVer(pl, 'teslim', a.birim) : this._isVer(a.birim, 'getir')) return;
         const kaynak = new THREE.Vector3();
         if (otomatik) gm.masaCapa.getWorldPosition(kaynak);
         else this.postaCapa.getWorldPosition(kaynak);
@@ -2355,19 +2648,19 @@ export class OfisSahnesi {
       this.gorulen.add(dg);
       const son = (g.adimlar || [])[g.adimlar.length - 1];
       const m = son && this.masalar.get(son.birim);
-      if (g.degerlendirme.durum === 'calisiyor' && m && !this._isVer(son.birim, 'teslim', 'genel-mudur')) {
+      if (g.degerlendirme.durum === 'calisiyor' && m && !this._isVer(son.birim, 'teslim', pl)) {
         const kaynak = new THREE.Vector3();
         m.masaCapa.getWorldPosition(kaynak);
-        this._zarfGonder(kaynak, 'genel-mudur');
+        this._zarfGonder(kaynak, pl);
       }
     }
-    // Değerlendirme bitince genel müdür onaylar; biten işin dosyasını son işi yapan arşive kaldırır.
+    // Değerlendirme bitince müdür onaylar; biten işin dosyasını son işi yapan arşive kaldırır.
     const dgb = `${g.id}-dgb`;
-    if (g.degerlendirme?.durum === 'bitti' && !this.gorulen.has(dgb)) { this.gorulen.add(dgb); this._duygu(gm, '👍', 3.5); }
+    if (g.degerlendirme?.durum === 'bitti' && !this.gorulen.has(dgb)) { this.gorulen.add(dgb); if (gm) this._duygu(gm, '👍', 3.5); }
     const ar = `${g.id}-ar`;
     if (g.durum === 'bitti' && !this.gorulen.has(ar)) {
       this.gorulen.add(ar);
-      const kim = g.degerlendirme && gm ? 'genel-mudur' : (g.adimlar || []).at(-1)?.birim;
+      const kim = g.degerlendirme && gm ? pl : (g.adimlar || []).at(-1)?.birim;
       if (this.arsiv && kim && this._isVer(kim, 'arsiv')) this.arsivYolda++;
       else { this.dosya++; this._dosyaGuncelle(); }
     }
@@ -2531,6 +2824,19 @@ export class OfisSahnesi {
       adimlar.push({ tur: 'yuru', noktalar: [yer, [yer[0], K.onZ], [koltuk[0], K.onZ], koltuk] },
         { tur: 'eylem', ad: 'kanepe', sure: 24, bak: 0, z0: koltuk[1], z1: K.oturZ });
       donus = this._yol(m, { x: K.yanlar[i], son: [[K.yanlar[i], K.onZ], [koltuk[0], K.onZ], koltuk], bak: 0, satir: K.satir }).noktalar;
+    } else if (is.tur === 'toplanti') {
+      // Toplantı odasına yürür, sandalyesine oturur; toplantı bitene kadar konuşulur, sonra yerine döner.
+      const T = this.toplanti, k = T.koltuklar[is.yer];
+      // Masanın arka yanındaki koltuğa masanın ucundan dolaşarak gidilir.
+      const ex = T.kenarX.reduce((a, b) => (Math.abs(b - k.x) < Math.abs(a - k.x) ? b : a));
+      const son = k.bak === 0 ? [[T.kapiX, T.icZ], [ex, T.icZ], [ex, k.z], [k.x, k.z]] : [[T.kapiX, T.icZ], [k.x, T.icZ], [k.x, k.z]];
+      donus = git({ x: T.kapiX, son, bak: k.bak, satir: T.satir },
+        { ad: 'toplanti', sure: Math.max(8, T.bitis - t), k });
+    } else if (is.tur === 'ziyaret') {
+      // İş arkadaşının masasına gider, yanında durup sohbet eder (bazen tartışır), sonra yerine döner.
+      const h = this.masalar.get(is.hedefId);
+      donus = git({ x: h.px, z: h.pz, karZ: h.karZ, mg: h.mg, satir: h.satir }, { ad: 'sohbet', sure: 8.2 });
+      is.yan = Math.sign(donus.at(-1)[0] - h.px) || 1; // ev sahibi bu yana döner
     } else if (is.tur === 'dolap') {
       const d = m.dolap, sx = Math.sign(d.durX);
       donus = [[m.px, kz], [m.px + sx * 0.6, kz], [m.px + d.durX, m.pz + d.durZ]];
@@ -2666,6 +2972,40 @@ export class OfisSahnesi {
       if (otur < 0.4) return h.fincan ? POZ_FINCAN : POZ_AYAKTA;
       return gecen % 6 > 4.7 ? { ...POZ_KANEPE, ...POZ_YUDUM } : POZ_KANEPE;
     }
+    if (a.ad === 'toplanti') {
+      // Sandalyeye oturur; arada biri söz alır (aynı anda tek konuşan).
+      const T = this.toplanti;
+      if (!a.basladi) { a.basladi = true; a.sure = Math.max(4, T.bitis - t); a.k.sandalye.visible = true; }
+      const isVar = m.kuyruk.length || m.zarfBekliyor || AKTIVITE_GOSTER.has(m.durum);
+      if (isVar && gecen < a.sure - 1) a.sure = gecen + 1; // görev gelirse toplantıdan erken çıkar
+      if (t - T.sonSoz > 3.2 && Math.random() < dt * 0.6) {
+        T.sonSoz = t;
+        this._konus(m, sec(TOPLANTI_SOZ), 'soz', 3);
+      }
+      const otur = Math.min(1, gecen / 0.6) * Math.min(1, Math.max(0, (a.sure - gecen) / 0.6));
+      return otur > 0.5 ? { ...POZ_OTUR, oLx: -0.6, oRx: -0.6, eL: -1.3, eR: -1.3, by: Math.sin(t * 0.6 + m.faz) * 0.4 } : POZ_AYAKTA;
+    }
+    if (a.ad === 'sohbet') {
+      // Sırayla konuşurlar: misafir açar, ev sahibi cevap verir, misafir kapatır. Kavgada kızgın duruş ve 😠.
+      const ev = this.masalar.get(h.is.hedefId), K = h.is.kavga ? KAVGA : SOHBET;
+      if (!a.adim) {
+        a.adim = 1;
+        if (ev) ev.konusuyor = { bitis: t + a.sure, by: h.is.yan * 0.75, kavga: h.is.kavga };
+        this._konus(m, sec(K.ac), 'soz', 2.6);
+        if (h.is.kavga) this._duygu(m, '😠', 3);
+      } else if (a.adim === 1 && gecen > 2.7) {
+        a.adim = 2;
+        if (ev) { this._konus(ev, sec(K.cevap), 'soz', 2.6); if (h.is.kavga) this._duygu(ev, '😤', 3); }
+      } else if (a.adim === 2 && gecen > 5.4) {
+        a.adim = 3;
+        this._konus(m, sec(K.kapat), 'soz', 2.5);
+        if (h.is.kavga && ev) this._duygu(ev, Math.random() < 0.5 ? '🙄' : '🤝', 2.5);
+        else if (ev) this._duygu(ev, '🙂', 2.2);
+      }
+      const p = h.is.kavga ? POZ_KIZGIN : POZ_ANLAT;
+      const salla = Math.sin(gecen * (h.is.kavga ? 9 : 4)) * (h.is.kavga ? 0.35 : 0.2);
+      return a.adim === 2 ? { ...POZ_AYAKTA, by: 0.08 } : { ...p, oRx: p.oRx + salla, by: Math.sin(gecen * 1.3) * 0.15 };
+    }
     if (a.ad === 'dolap') {
       m.dolap.acilir.hedef = gecen > 0.15 && gecen < 2.0 ? 1 : 0;
       if (!h.zarf && gecen > 1.15) { h.zarf = this._eleAl(m, this._klasorYap()); this._duygu(m, '📂', 2.5); }
@@ -2687,6 +3027,8 @@ export class OfisSahnesi {
     }
     if (h.is.tur === 'arsiv' && !h.arsivlendi) this._arsivle();
     if (h.is.tur === 'kahve' && this.kahve) this.kahve.dolu[h.is.yer] = null;
+    if (h.is.tur === 'ziyaret') { const ev = this.masalar.get(h.is.hedefId); if (ev) ev.konusuyor = null; }
+    if (h.is.tur === 'toplanti' && this.toplanti) this.toplanti.dolu[h.is.yer] = null;
     for (const a of h.adimlar) if (a.cekmece) a.cekmece.hedef = 0;
     if (h.is.tur === 'dolap') m.dolap.acilir.hedef = 0;
     m.k.grup.position.set(0, 0, m.karZ);
@@ -2878,6 +3220,48 @@ export class OfisSahnesi {
     return this.kahve.dolu.includes(null);
   }
 
+  // Arada bir toplantı: masasında boş oturan 2-5 kişi toplantı odasına çağrılır (genel müdür de katılabilir).
+  _toplantiPlanla(t) {
+    const T = this.toplanti;
+    if (!T || AZ_HAREKET) return;
+    if (T.siradaki === undefined) T.siradaki = t + 40 + Math.random() * 80;
+    if (t < T.siradaki || T.dolu.some(Boolean)) return;
+    T.siradaki = t + 150 + Math.random() * 200;
+    const bos = [...this.masalar.values()].filter(m => !m.hareket && m.yer === 'ofis' && !m.yatakta && !m.kuyruk.length && !m.zarfBekliyor && !m.konusuyor
+      && ['bosta', 'bitti', 'durduruldu'].includes(m.durum));
+    if (bos.length < 2) return;
+    const katilan = bos.sort(() => Math.random() - 0.5).slice(0, Math.min(T.koltuklar.length, 2 + Math.floor(Math.random() * 4)));
+    T.bitis = t + 28 + Math.random() * 20;
+    katilan.forEach((m, i) => {
+      const yer = i % 2 ? T.koltuklar.length - 1 - Math.floor(i / 2) * 2 : Math.floor(i / 2) * 2; // karşılıklı otursunlar
+      const bosYer = T.dolu[yer] == null ? yer : T.dolu.indexOf(null);
+      T.dolu[bosYer] = m.id;
+      this._duygu(m, '📅', 2.5);
+      this._hareketBaslat(m, { tur: 'toplanti', yer: bosYer }, t);
+    });
+  }
+
+  // Boştaki çalışan arada bir masasında oturan bir iş arkadaşını ziyaret eder; beşte bir ihtimalle tartışırlar.
+  _sohbetVakti(m, t) {
+    if (AZ_HAREKET || m.zarfBekliyor || m.kuyruk.length || m.eveT || m.konusuyor) return null;
+    if (!['bosta', 'bitti', 'durduruldu'].includes(m.durum)) return null;
+    if (m.sohbetT === undefined) m.sohbetT = t + 20 + Math.random() * 60;
+    if (t < m.sohbetT) return null;
+    m.sohbetT = t + 70 + Math.random() * 130;
+    const adaylar = [...this.masalar.values()].filter(x => x !== m && !x.hareket && x.yer === 'ofis' && !x.konusuyor && !x.yatakta);
+    if (!adaylar.length) return null;
+    return { tur: 'ziyaret', hedefId: sec(adaylar).id, kavga: Math.random() < 0.2 };
+  }
+
+  // Masada otururken arada düşünce bulutu: işe göre bir cümle.
+  _dusunceVakti(m, t) {
+    if (m.dusunT === undefined) m.dusunT = t + 8 + Math.random() * 40;
+    if (t < m.dusunT || m.baloncukBitis || m.yatakta || m.yer !== 'ofis') return;
+    m.dusunT = t + 35 + Math.random() * 70;
+    const liste = DUSUNCE[m.zarfBekliyor ? 'bosta' : m.durum] ?? DUSUNCE.bosta;
+    this._konus(m, sec(liste), 'dusunce', 3.6);
+  }
+
   // İş sürerken arada kabin dolabından dosya alır.
   _dolapVakti(m, t) {
     if (AZ_HAREKET || !m.dolap || m.durum !== 'calisiyor' || m.zarfBekliyor || m.kuyruk.length) return false;
@@ -2907,6 +3291,11 @@ export class OfisSahnesi {
       if (t - m.durumT < 6) Object.assign(p, { egil: 0.2, oRx: -1.05, oRz: -0.38, eR: -2.45, bx: 0.28, by: 0 });
       else Object.assign(p, { egil: 0.1, bx: 0.15 });
     }
+    // Masasına gelen iş arkadaşına döner; tartışmada yerinde dikleşip elini sallar.
+    if (m.konusuyor) {
+      Object.assign(p, { by: m.konusuyor.by, bx: -0.05, egil: -0.04 });
+      if (m.konusuyor.kavga) Object.assign(p, { oRx: -1.2 + Math.sin(t * 9) * 0.3 * h, oRz: -0.3, eR: -1.0 });
+    }
     return p;
   }
 
@@ -2920,6 +3309,7 @@ export class OfisSahnesi {
     this.kontrol.update();
     this._kaydirmaSiniri();
     if (!(t - this._dkT < 1)) { this._dkT = t; this._dk = this._dakika(); }
+    this._toplantiPlanla(t);
     for (const m of this.masalar.values()) this._canlandir(m, t, dt);
     this._zarflariIlerlet(dt, t);
     this._mekanizmalar(t, dt);
@@ -2984,8 +3374,14 @@ export class OfisSahnesi {
     else if (this._molaVakti(m, t)) this._hareketBaslat(m, { tur: 'kahve' }, t);
     else if (this._dolapVakti(m, t)) this._hareketBaslat(m, { tur: 'dolap' }, t);
     else if (this._devriyeVakti(m, t)) this._hareketBaslat(m, { tur: 'devriye' }, t);
-    else this._pozYaklas(m.k, this._oturmaPozu(m, t), dt);
+    else {
+      const ziyaret = this._sohbetVakti(m, t);
+      if (ziyaret) this._hareketBaslat(m, ziyaret, t);
+      else { this._dusunceVakti(m, t); this._pozYaklas(m.k, this._oturmaPozu(m, t), dt); }
+    }
     if (m.duyguBitis && t > m.duyguBitis) { m.duyguEl.classList.remove('acik'); m.duyguBitis = 0; }
+    if (m.baloncukBitis && t > m.baloncukBitis) { m.baloncukEl.hidden = true; m.baloncukBitis = 0; }
+    if (m.konusuyor && t > m.konusuyor.bitis) m.konusuyor = null;
     if (m.dusunce.visible) m.dusunce.children.forEach((n, i) => { n.position.y = n.userData.y + Math.sin(t * 3 - i * 0.7) * 0.03 * h; });
     if (m.durum === 'calisiyor') m.ekranM.emissiveIntensity = 1.0 + Math.sin(t * 9 + m.faz) * 0.12 * h;
     const gecen = t - m.degisim;

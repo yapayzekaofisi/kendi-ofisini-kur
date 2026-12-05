@@ -21,11 +21,12 @@ test('sahneCalisanlari genel müdürü ve ajanları motor biçimine çevirir', (
     { id: 'yazar', ad: 'Yazar', rol: 'Metin Yazarı', ekip: 'Pazarlama' },
     { id: 'arastirmaci', ad: 'Araştırmacı', rol: 'Araştırmacı', ekip: '' },
   ]);
-  assert.deepEqual(sahneCalisanlari(d), [
+  assert.deepEqual(sahneCalisanlari(d).map(({ cinsiyet, ...x }) => x), [
     { id: 'genel-mudur', rol: 'Genel Müdür', kisa: 'Genel Müdür', ekip: '' },
     { id: 'yazar', rol: 'Yazar (Metin Yazarı)', kisa: 'Yazar', ekip: 'Pazarlama' },
     { id: 'arastirmaci', rol: 'Araştırmacı', kisa: 'Araştırmacı', ekip: '' },
   ]);
+  assert.equal(sahneCalisanlari(d)[0].cinsiyet, 'erkek', 'genel müdür varsayılan erkek');
 });
 
 test('sahneEkipleri ekip adlarını bir kez listeler, ekip yoksa boş', () => {
@@ -65,4 +66,43 @@ test('panel metinleri kaçışlı yazar (innerHTML ile kullanıcı metni basmaz)
   for (const m of panel.matchAll(/innerHTML\s*=\s*([^;]+);/g)) {
     assert.ok(!/\$\{(?!esc\()/.test(m[1]), `kaçışsız şablon: ${m[1].slice(0, 80)}`);
   }
+});
+
+test('katSahnesi: zeminde genel müdür + ortaklar, iş katında o katın müdürü + çalışanları', async () => {
+  const { katSahnesi, kisininKati } = await import('../public/panel.js');
+  const d = {
+    ofisAdi: 'Ofis', zeminKat: 'Genel', katlar: [{ id: 'a', ad: 'A', numara: 1, mudurId: 'mudur-a' }, { id: 'b', ad: 'B', numara: 2, mudurId: 'mudur-b' }],
+    calisanlar: [
+      { id: 'genel-mudur', ad: 'Genel Müdür', rol: 'Genel Müdür' },
+      { id: 'mudur-a', ad: 'A Müdürü', rol: 'Birim Müdürü', kat: 'A', yonetici: true },
+      { id: 'mudur-b', ad: 'B Müdürü', rol: 'Birim Müdürü', kat: 'B', yonetici: true },
+      { id: 'ortak', ad: 'Ortak', rol: 'Ortak', kat: '' },
+      { id: 'ali', ad: 'Ali', rol: 'Ali', kat: 'A' },
+    ],
+  };
+  assert.deepEqual(katSahnesi(d, '').calisanlar.map(c => c.id), ['genel-mudur', 'ortak']);
+  assert.deepEqual(katSahnesi(d, 'A').calisanlar.map(c => c.id), ['mudur-a', 'ali']);
+  assert.equal(katSahnesi(d, 'A').ofisAdi, 'A', 'tabelada katın adı yazar');
+  assert.deepEqual(katSahnesi(d, 'B').calisanlar.map(c => c.id), ['mudur-b'], 'çalışanı olmayan katta müdür yalnız');
+  assert.equal(kisininKati(d, 'ali'), 'A');
+  assert.equal(katSahnesi({ ...d, katlar: [] }, 'A').calisanlar.length, 5, 'katsız ofiste herkes');
+  assert.equal(sahneCalisanlari({ calisanlar: [d.calisanlar[1]] })[0].yonetici, true);
+});
+
+test('sesliMetin işaretleri, bağlantıları ve emojileri okunmaz hâle getirir', async () => {
+  const { sesliMetin } = await import('../public/panel.js');
+  assert.equal(sesliMetin('**Merhaba** Patron! 🌿\n\n1) Firma adı?\nhttps://ornek.com/x'), 'Merhaba Patron!. 1) Firma adı?. bağlantı');
+  assert.equal(sesliMetin('`kod` # başlık'), 'kod başlık');
+});
+
+test('cinsiyet: ayarda yazılan kullanılır, yoksa kimliğe göre hep aynı çıkar ve iki türden de olur', async () => {
+  const { varsayilanCinsiyet } = await import('../public/panel.js');
+  const { cinsiyetOku } = await import('../lib/ayar.mjs');
+  assert.equal(varsayilanCinsiyet({ id: 'x', cinsiyet: 'kadin' }), 'kadin');
+  assert.equal(varsayilanCinsiyet({ id: 'yazar' }), varsayilanCinsiyet({ id: 'yazar' }));
+  const hepsi = new Set(['stratejist', 'arastirmaci', 'yazar', 'satisci', 'google-uzmani', 'tasarimci', 'mudur-a', 'mudur-b'].map(id => varsayilanCinsiyet({ id })));
+  assert.deepEqual([...hepsi].sort(), ['erkek', 'kadin']);
+  assert.equal(cinsiyetOku('Kadın'), 'kadin');
+  assert.equal(cinsiyetOku('ERKEK'), 'erkek');
+  assert.equal(cinsiyetOku('bilmem'), '');
 });
